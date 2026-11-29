@@ -60,8 +60,12 @@ if [ -n "$tip" ] && [ "$tip" != "$head" ]; then
 fi
 
 if [ -n "$worktree" ]; then
-  wt=$(cd "$worktree" 2>/dev/null && pwd -P) || refuse "worktree '$worktree' does not exist"
-  case "$(pwd -P)/" in "$wt/"*) refuse "run this from a checkout other than $wt" ;; esac
+  [ -d "$worktree" ] || refuse "worktree '$worktree' does not exist"
+  # Both checkouts are named by git, since on Windows Git Bash's pwd prints /c/... where git lists C:/...
+  # The -ef test refuses a directory below a worktree's root.
+  wt=$(git -C "$worktree" rev-parse --show-toplevel) && [ "$worktree" -ef "$wt" ] ||
+    refuse "$worktree is not a worktree of this repository"
+  case "$(git rev-parse --show-toplevel 2>/dev/null)/" in "$wt/"*) refuse "run this from a checkout other than $wt" ;; esac
   git worktree list --porcelain | grep -xF "worktree $wt" >/dev/null || refuse "$wt is not a worktree of this repository"
   [ "$(git -C "$wt" branch --show-current)" = "$branch" ] || refuse "$wt is not on '$branch'"
   [ -z "$(git -C "$wt" status --porcelain)" ] || refuse "$wt has uncommitted changes"
