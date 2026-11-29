@@ -107,6 +107,11 @@ merged_pr() { printf '{"state": "MERGED", "headRefName": "%s", "headRefOid": "%s
 clean() { got=0; (cd "$1" && FIXTURES=$dir bash "$LAND/cleanup.sh" 7 "${@:2}" --repo o/r) > "$dir/out" 2>&1 || got=$?; }
 has_local() { git -C "$dir/work" show-ref --verify --quiet "refs/heads/$1"; }
 has_remote() { git -C "$dir/remote.git" show-ref --verify --quiet "refs/heads/$1"; }
+# git_path <dir>: the worktree root as git spells it, which is C:/... on Windows.
+git_path() { git -C "$1" rev-parse --show-toplevel; }
+# drive_path <dir>: the same root in Git Bash's /c/... spelling.
+# On macOS and Linux both spellings are the same.
+drive_path() { git_path "$1" | sed 's|^\([A-Za-z]\):/|/\l\1/|'; }
 
 case_dir
 repo
@@ -125,6 +130,47 @@ clean "$dir/work" feat/x main --worktree "$dir/wt"
 expect "a worktree run cleans up" 0
 check "it removes the worktree" '[ ! -d "$dir/wt" ]'
 check "it deletes the branch after the worktree" '! has_local feat/x && ! has_remote feat/x'
+
+for spelling in git_path drive_path; do
+  case_dir
+  repo
+  git -C "$dir/work" switch -q main
+  git -C "$dir/work" worktree add -q "$dir/wt" feat/x
+  clean "$dir/work" feat/x main --worktree "$("$spelling" "$dir/wt")"
+  expect "a worktree named by $spelling cleans up" 0
+  check "it removes the worktree named by $spelling" '[ ! -d "$dir/wt" ]'
+done
+
+case_dir
+repo
+git -C "$dir/work" switch -q main
+git -C "$dir/work" worktree add -q "$dir/wt" feat/x
+mkdir "$dir/wt/sub"
+clean "$dir/work" feat/x main --worktree "$dir/wt/sub"
+expect "a directory inside a worktree is refused" 3
+expect_in "a directory inside a worktree is named as not a worktree" "is not a worktree of this repository"
+check "a directory inside a worktree keeps the worktree" '[ -d "$dir/wt" ]'
+
+case_dir
+repo
+clean "$dir/work" feat/x main --worktree "$dir/absent"
+expect "a worktree path that does not exist is refused" 3
+expect_in "a missing worktree is named as missing" "does not exist"
+
+case_dir
+repo
+git -C "$dir/work" switch -q main
+git clone -q -b feat/x "$dir/remote.git" "$dir/elsewhere"
+clean "$dir/work" feat/x main --worktree "$dir/elsewhere"
+expect "another repository's checkout is refused" 3
+expect_in "another repository's checkout is named as not a worktree" "is not a worktree of this repository"
+
+case_dir
+repo
+mkdir "$dir/plain"
+clean "$dir/work" feat/x main --worktree "$dir/plain"
+expect "a directory outside any repository is refused" 3
+expect_in "git's own reason is printed with the refusal" "not a git repository"
 
 case_dir
 repo
@@ -171,6 +217,7 @@ git -C "$dir/work" switch -q main
 git -C "$dir/work" worktree add -q "$dir/wt" feat/x
 clean "$dir/wt" feat/x main --worktree "$dir/wt"
 expect "running inside the worktree it removes is refused" 3
+expect_in "the refusal says to run from another checkout" "run this from a checkout other than"
 
 case_dir
 repo
@@ -275,7 +322,7 @@ expect "the worktree that holds the branch cleans up while another worktree hold
 check "that run fast-forwards the base in the worktree that holds it" "$base_is_current"
 check "that run keeps the branch in the worktree that holds it" 'has_local feat/x && [ -d "$dir/wt" ]'
 check "that run deletes the remote branch" '! has_remote feat/x'
-check "that run names the base checkout for post-merge" 'grep -qxF "post-merge checkout: $(cd "$dir/work" && pwd -P)" "$dir/out"'
+check "that run names the base checkout for post-merge" 'grep -qxF "post-merge checkout: $(git_path "$dir/work")" "$dir/out"'
 
 case_dir
 base_worktree_repo
@@ -283,7 +330,7 @@ git -C "$dir/work" worktree add -q --detach "$dir/third"
 clean "$dir/third" feat/x main
 expect "a third worktree cleans up while another worktree holds the base" 0
 check "a third worktree fast-forwards the base where it is held" "$base_is_current"
-check "a third worktree names the base checkout for post-merge" 'grep -qxF "post-merge checkout: $(cd "$dir/work" && pwd -P)" "$dir/out"'
+check "a third worktree names the base checkout for post-merge" 'grep -qxF "post-merge checkout: $(git_path "$dir/work")" "$dir/out"'
 
 no_post_merge='! grep -qF "post-merge checkout:" "$dir/out"'
 
@@ -325,7 +372,7 @@ base_worktree_repo
 git -C "$dir/work" worktree add -q --force "$dir/second" main
 clean "$dir/wt" feat/x main
 expect "two worktrees on the base still clean up" 0
-check "two worktrees on the base fast-forward the first one" 'grep -qxF "post-merge checkout: $(cd "$dir/work" && pwd -P)" "$dir/out"'
+check "two worktrees on the base fast-forward the first one" 'grep -qxF "post-merge checkout: $(git_path "$dir/work")" "$dir/out"'
 
 case_dir
 repo
@@ -382,7 +429,7 @@ repo
 mkdir "$dir/work/sub"
 clean "$dir/work/sub" feat/x main
 expect "a run from a subdirectory cleans up" 0
-check "a run from a subdirectory names the checkout root for post-merge" 'grep -qxF "post-merge checkout: $(cd "$dir/work" && pwd -P)" "$dir/out"'
+check "a run from a subdirectory names the checkout root for post-merge" 'grep -qxF "post-merge checkout: $(git_path "$dir/work")" "$dir/out"'
 
 if [ "$failures" != 0 ]; then echo "$failures case(s) failed"; exit 1; fi
 echo "all land script cases passed"
