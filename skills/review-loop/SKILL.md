@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit on every pass, by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
-version: 4.3.4
+version: 4.3.5
 ---
 
 # Review loop
@@ -100,6 +100,7 @@ A copy of a fixed defect that Spec's search finds in another place is a new find
 ## Fix
 
 Apply every blocking fix in one batch.
+A subagent that applies the batch runs on `sonnet`.
 A non-blocking fix rides along only as a one-liner that touches nothing a blocking fix touches.
 Prefer fixes that delete code, and record `git diff --shortstat "origin/$base...HEAD"` before and after in the ledger.
 Re-check the lane when `lanes.md` applies.
