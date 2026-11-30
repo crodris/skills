@@ -45,6 +45,12 @@ expect "Makefile targets, not variable assignments" 'aggregate\tMakefile\tmake v
 
 case_dir
 mkdir -p "$dir/.github/workflows"
+printf 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: echo ✓\n' > "$dir/.github/workflows/ci.yml"
+run
+expect "a command outside the Windows code page prints" 'ci\t.github/workflows/ci.yml\techo ✓'
+
+case_dir
+mkdir -p "$dir/.github/workflows"
 cat > "$dir/.github/workflows/ci.yml" <<'YML'
 on:
   pull_request:

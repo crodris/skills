@@ -18,6 +18,7 @@ python3 -I - "$root/skills/frontend-design-pipeline/SKILL.md" "$lock" > "$work/s
 import json, os, re, sys
 
 table, lock = sys.argv[1], sys.argv[2]
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 names = []
 for line in open(table, encoding="utf-8"):
     cells = line.split("|")

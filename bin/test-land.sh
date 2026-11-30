@@ -11,6 +11,8 @@ SHA=1111111111111111111111111111111111111111
 failures=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# git must not find a checkout that holds the system temp directory.
+export GIT_CEILING_DIRECTORIES="$tmp"
 
 mkdir "$tmp/bin"
 cat > "$tmp/bin/gh" <<'STUB'

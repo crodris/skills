@@ -9,6 +9,9 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 setup="$repo_root/skills/worktree-setup/setup.sh"
+# Git Bash's ln -s copies unless asked for real links, which Windows allows in
+# Developer Mode. macOS and Linux ignore the variable.
+export MSYS=winsymlinks:nativestrict
 base="$(mktemp -d)"
 tmp="$base/a b"
 mkdir "$tmp"
@@ -96,16 +99,20 @@ check "main checkout is a no-op" "$(run "$main")" "exit=0"
 out="$(STUB_FAIL=1 run "$wt")"
 check "failed install exits 1" "$(printf '%s' "$out" | tail -n 1)" "exit=1"
 check "failed install shows the tool output" "$(printf '%s' "$out" | grep -c ERR_PNPM_STUB)" "1"
-check "failed install names the rerun command, quoted" "$(printf '%s' "$out" | grep -cF "$(printf 'rerun: bash %q %q' "$setup" "$(cd "$wt" && pwd -P)")")" "1"
+# The worktree as git spells it, which is C:/... on Windows.
+check "failed install names the rerun command, quoted" "$(printf '%s' "$out" | grep -cF "$(printf 'rerun: bash %q %q' "$setup" "$(git -C "$wt" rev-parse --show-toplevel)")")" "1"
 
 out="$(run "$wt")"
 check "retry after a failed install succeeds" "$(printf '%s' "$out" | tail -n 1)" "exit=0"
 check "retry runs the install again" "$(installs)" "2"
-check "an unreadable file is reported and skipped" "$(printf '%s' "$out" | grep -c "could not copy .env.locked")" "1"
+# chmod 000 leaves a file readable on Windows and for root.
+if [ -r "$main/.env.locked" ]; then echo "skip: an unreadable file is reported and skipped (this system reads a mode 000 file)"
+else check "an unreadable file is reported and skipped" "$(printf '%s' "$out" | grep -c "could not copy .env.locked")" "1"; fi
 check "a failed copy is reported" "$(printf '%s' "$out" | grep -c "could not copy .env.partial")" "1"
 check "a failed copy leaves no partial file" "$(has "$wt/.env.partial")" "skipped"
 rm -f "$main/.env.locked" "$main/.env.partial"
-check "install runs without a prompt" "$(tail -n 1 "$STUB_LOG")" "$(cd "$wt" && pwd -P) install --config.confirm-modules-purge=false"
+# Reached through git's spelling, as the script does: Git Bash has two spellings for the temp folder.
+check "install runs without a prompt" "$(tail -n 1 "$STUB_LOG")" "$(cd "$(git -C "$wt" rev-parse --show-toplevel)" && pwd -P) install --config.confirm-modules-purge=false"
 check "copies a root env file" "$(cat "$wt/.env.local")" "ROOT=1"
 check "matches a file name literally, not as a glob" "$(cat "$wt/.env.?" 2>/dev/null)" "Q=1"
 check "copies a nested cert" "$(cat "$wt/apps/web/certificates/localhost.pem")" "pem"

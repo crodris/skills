@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # test-sync-versions.sh - run bin/sync-versions.sh in a scratch repository and
 # check that plugin versions reach README headings and claimed SKILL.md
-# frontmatter, that a mod's version reaches its plugin.json, and that a skill
-# with no version line, no frontmatter, or no plugin entry fails. Then run
+# frontmatter, that a mod's version reaches its plugin.json, that nothing else
+# in those files or their line endings changes, and that a skill with no version
+# line, no frontmatter, or no plugin entry fails. Then run
 # bin/hooks/pre-commit in a scratch git repository and check that it stages
 # only the files the sync wrote.
 set -euo pipefail
@@ -17,7 +18,7 @@ check() {
 
 skill() {
   mkdir -p "$dir/skills/$1"
-  printf -- '---\nname: %s\ndescription: Demo.\n%b---\n\n# %s\n' "$1" "$2" "$1" > "$dir/skills/$1/SKILL.md"
+  printf -- '---\nname: %s\ndescription: Demo ←.\n%b---\n\n# %s\n' "$1" "$2" "$1" > "$dir/skills/$1/SKILL.md"
 }
 
 fails() {
@@ -26,13 +27,14 @@ fails() {
   if [ "$got" = 1 ] && [[ $out == *"$file has no version: line"* ]]; then echo "ok: $name"; else echo "FAIL: $name (exit $got)"; failures=$((failures + 1)); fi
 }
 
+# The ← in each fixture fails a script that reads or writes in the Windows code page.
 marketplace() {
-  printf -- '{"plugins": [{"name": "kit", "version": "%s", "source": "./skills", "skills": ["./build"]}, {"name": "lint", "version": "1.4.2", "source": "./skills", "skills": ["./lint"]}, {"name": "band", "version": "%s", "source": "./mods/band"}]}\n' "$1" "${2:-0.3.0}" > "$dir/.claude-plugin/marketplace.json"
+  printf -- '{"description": "Demo ←.", "plugins": [{"name": "kit", "version": "%s", "source": "./skills", "skills": ["./build"]}, {"name": "lint", "version": "1.4.2", "source": "./skills", "skills": ["./lint"]}, {"name": "band", "version": "%s", "source": "./mods/band"}]}\n' "$1" "${2:-0.3.0}" > "$dir/.claude-plugin/marketplace.json"
 }
 
 manifest() {
   mkdir -p "$dir/mods/band/.claude-plugin"
-  printf -- '{\n  "name": "band",\n%b  "description": "Demo."\n}\n' "$1" > "$dir/mods/band/.claude-plugin/plugin.json"
+  printf -- '{\n  "name": "band",\n%b  "description": "Demo ←."\n}\n' "$1" > "$dir/mods/band/.claude-plugin/plugin.json"
 }
 
 fixture() {
@@ -50,6 +52,8 @@ fixture() {
 
 ### lint (v1.4.2)
 
+Back to top ←
+
 ## License
 MD
   skill build 'version: 1.0.0\n'
@@ -63,7 +67,14 @@ trap 'rm -rf "$root"' EXIT
 dir="$root/sync"
 fixture
 
-"$dir/bin/sync-versions.sh" > /dev/null
+# Compared byte for byte, so rewritten line endings or text fail it.
+sed 's/^### kit (v2\.2\.0)$/### kit (v2.3.0)/; s/^### band (v0\.2\.0)$/### band (v0.3.0)/' "$dir/README.md" > "$root/README.expected"
+out=$("$dir/bin/sync-versions.sh")
+if cmp -s "$root/README.expected" "$dir/README.md"; then echo "ok: only the outdated README headings change"; else echo "FAIL: the sync changed more of README.md than the outdated headings"; failures=$((failures + 1)); fi
+# grep in Git Bash ignores a CR before the line end, so these count the bytes.
+written=$(cat "$dir/skills/build/SKILL.md" "$dir/mods/band/.claude-plugin/plugin.json" | tr -dc '\r' | wc -c)
+if [ "$written" -eq 0 ]; then echo "ok: the written SKILL.md and plugin.json keep LF line endings"; else echo "FAIL: the sync wrote CRLF line endings"; failures=$((failures + 1)); fi
+if [[ $out != *$'\r'* ]]; then echo "ok: the report has no CR"; else echo "FAIL: the report holds a CR"; failures=$((failures + 1)); fi
 check "plugin heading takes the marketplace version" README.md '### kit (v2.3.0)'
 check "claimed skill frontmatter takes the plugin version" skills/build/SKILL.md 'version: 2.3.0'
 check "a mod's plugin.json takes the marketplace version" mods/band/.claude-plugin/plugin.json '  "version": "0.3.0",'
@@ -75,11 +86,14 @@ skill build ''
 fails "a claimed skill with no version line fails" skills/build/SKILL.md
 skill build 'version: 2.3.0\n'
 
+# Two orphans make a two-line report, so a CR on its first line fails the match,
+# and the ← in a name fails a report written in the Windows code page.
 skill orphan 'version: 1.0.0\n'
+skill orphan← 'version: 1.0.0\n'
 got=0
 out=$("$dir/bin/sync-versions.sh" 2>&1) || got=$?
 if [ "$got" = 1 ] && [[ $out == *"skills/orphan is in no plugin entry"* ]]; then echo "ok: a skill no plugin claims fails"; else echo "FAIL: a skill no plugin claims (exit $got)"; failures=$((failures + 1)); fi
-rm -r "$dir/skills/orphan"
+rm -r "$dir/skills/orphan" "$dir/skills/orphan←"
 
 printf -- '# build\n' > "$dir/skills/build/SKILL.md"
 fails "a claimed skill with no frontmatter fails" skills/build/SKILL.md
