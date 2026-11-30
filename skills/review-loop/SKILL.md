@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit on every pass, by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
-version: 4.3.5
+version: 4.3.6
 ---
 
 # Review loop
@@ -32,6 +32,7 @@ When `light-paths` or `security-paths` is set, or this adds the Security subagen
 When `drive` is set, `../prove/drive.md` says how it changes a fix pass.
 
 Dispatch each as a `general-purpose` subagent, never another agent type such as `coderabbit:code-reviewer`, and never a review CLI or a review skill.
+Give a `sonnet`, `opus`, or `fable` reviewer no checkout of its own, and when the parent lacks that subagent type, start it through `delegate_task` without `isolation`.
 Start every subagent of one dispatch in one message with the subagent tool's background option off, so each report returns to the agent that dispatched it.
 A background subagent's completion notice goes to the top-level session, so a run inside a subagent waits for reports that never reach it.
 Describe each as `review-loop: <Subagent> <the SHA's first 7 characters>`, such as `review-loop: Spec c88f198`, so a push gate can tell which head it read.
