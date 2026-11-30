@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit on every pass, by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
-version: 4.3.1
+version: 4.3.2
 ---
 
 # Review loop
@@ -44,7 +44,7 @@ Also tell each to work read-only: read the change with `git show <sha>:<path>` a
 | Spec | `opus` | `opus` |
 | Security | `opus` | `opus` |
 
-When `reviewers` is set in `.full-send/config.md` on `origin/<base>`, read `models.md` in this skill's directory, which sets each role's models, replaces the dispatch, waiting, and failure rules for `neon` and `sol`, and adds the final review.
+When `reviewers` is set in `.full-send/config.md` on `origin/<base>`, read `models.md` in this skill's directory, which sets each role's models, replaces the dispatch, waiting, and failure rules for `sol`, and adds the final review.
 
 The pass kind names what the last push added, or what the next push adds when `before-push.md` runs, and babysit passes it from its record of that push.
 `before-push.md` in this skill's directory changes the Blocking and Budget rules for its rounds.
@@ -55,7 +55,7 @@ On a later pass, Spec also searches every file the pull request changes against 
 A base update with no conflicts, and a `fold` pass after babysit's autosquash push, which changed no file, need no subagent read, except the one Triage step 5 can add.
 A subagent that returns nothing usable, or ends on an error or the subagent tool's timeout, runs again, and failing twice is `BLOCKED`.
 Add a usage line to the ledger for each reviewer call, in the form the Run section of `../file-pr/SKILL.md` defines, with the ledger's role name.
-For a `neon` or `sol` call, record the usage `models.md` gives, and for any other call, the token count the subagent tool reports as `tokens=<n>`, or `not exposed` when it reports none.
+For a `sol` call, record the usage `models.md` gives, and for any other call, the token count the subagent tool reports as `tokens=<n>`, or `not exposed` when it reports none.
 
 ## Triage
 
