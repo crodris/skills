@@ -37,6 +37,10 @@ Start the `delegate_task` reviewers first, in the same message as the dispatch's
 Then follow each result's `next` field: end the turn without polling, and read each report from the completion notice that wakes the thread.
 For a `sol` call's usage, run `bash <this skill's directory>/codex-usage.sh "<worktreePath>"` with the child's `worktreePath` from `t3_thread_read`, and record the line it prints on stdout.
 Record `not exposed` when `worktreePath` is missing or the script exits nonzero, and never record its stderr.
+When `worktreePath` is missing, skip the removal.
+Otherwise remove that worktree only when `git -C "<worktreePath>" status --porcelain` prints nothing, `git -C "<worktreePath>" rev-parse HEAD` prints the reviewed SHA, `<worktreePath>` is listed by `git worktree list` and is not the current checkout, and `git -C "<worktreePath>" branch --show-current` prints a branch that starts with `t3/`, which is `<reviewer branch>`.
+Run `git worktree remove "<worktreePath>"`, then `git branch -D "<reviewer branch>"`.
+When a check fails or either command refuses, keep what remains as the Worktrees section of `../full-send/boundary.md` says, and name its branch too.
 When every report is in, compare all three with the record, and return `BLOCKED` naming what changed when any differs, since a child wrote to the checkout or pushed the branch.
 
 ## Fallback
