@@ -18,6 +18,7 @@
 # Each case checks the exit code and, where it matters, stdout or the gh call log.
 # WATCH_GRACE is 0 unless a case sets it, so a case settles on its first poll.
 # A poll-delay file holds the seconds every `gh api graphql` call sleeps first.
+# The last cases give watch.sh a jq that writes CRLF, as a Windows jq does.
 set -euo pipefail
 export WATCH_GRACE=0
 
@@ -947,5 +948,37 @@ response OPEN "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
 )
 got=$(cat "$dir/got")
 expect_exit "an unset HOME does not change the exit" 0
+
+# A Windows jq writes CRLF, and Git Bash's $(...) drops the last line's CR. The
+# cases below give watch.sh that on any system: CRLF between lines, LF at the end.
+mkdir "$tmp/crlf"
+cat > "$tmp/crlf/jq" <<'STUB'
+#!/usr/bin/env bash
+set -o pipefail
+"$REAL_JQ" "$@" | awk '{ sub(/\r$/, ""); printf "%s%s", (NR > 1 ? "\r\n" : ""), $0 } END { if (NR) printf "\n" }'
+STUB
+chmod +x "$tmp/crlf/jq"
+REAL_JQ=$(command -v jq)
+export REAL_JQ
+
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MINOR"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/crlf:$PATH" run 7 $SHA --repo o/r --rerequest coderabbit --rerequest greptile --interval 0 --deadline 5
+expect_exit "a CRLF jq does not let the first of two --rerequest bots skip the label check" 2
+
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" "$(check_run "Greptile Review" COMPLETED SUCCESS)" > "$dir/2.json"
+PATH="$tmp/crlf:$PATH" run 7 $SHA --repo o/r --rerequest coderabbit --rerequest greptile --interval 0 --deadline 5
+expect_count "a CRLF jq still posts the first bot's own re-request comment" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+workflow ci.yml 'on: push'
+workflow release.yml 'on: push'
+SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
+PATH="$tmp/crlf:$PATH" run 7 $SHA --repo o/r --interval 0 --deadline 5
+expect_exit "a CRLF jq still reads every workflow file of the base" 0
 
 [ "$failures" = 0 ]

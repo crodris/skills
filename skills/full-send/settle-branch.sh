@@ -30,11 +30,13 @@ changed=$(git status --porcelain --untracked-files=all)
 [ -n "$commits$changed" ] || refuse "nothing on '$base' to move"
 
 # Each changed path with a hash of its content, or "deleted", to compare after the move.
+# The hash leaves out every CR, since core.autocrlf changes a file's line endings
+# when git writes it back.
 fingerprint() {
   local dir=$1 path
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    if [ -e "$dir/$path" ]; then echo "$path $(git hash-object --no-filters -- "$dir/$path")"; else echo "$path deleted"; fi
+    if [ -e "$dir/$path" ]; then echo "$path $(LC_ALL=C tr -d '\r' < "$dir/$path" | git hash-object --stdin)"; else echo "$path deleted"; fi
   done <<<"$paths"
 }
 paths=$(git status --porcelain --untracked-files=all -z | tr '\0' '\n' | sed -n 's/^.. //p')
