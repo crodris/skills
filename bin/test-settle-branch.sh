@@ -116,6 +116,32 @@ check "the changed file at the root arrived" '[ "$(cat "$w/a.txt")" = two ]'
 check "the SETTLED line names the root" 'grep -q "^SETTLED feat/x $(cd "$(git -C "$w" rev-parse --show-toplevel)" && pwd -P)$" "$dir/out"'
 
 repo
+git -C "$w" config core.autocrlf true
+echo two > "$w/a.txt"
+settle main feat/x
+expect "work whose line endings git converts on checkout settles" 0
+check "the converted file arrived" '[ "$(tr -d "\r" < "$w/a.txt")" = two ]'
+
+repo
+# A filter that rewrites a file as git writes it back, so the content that arrives differs.
+echo 'a.txt filter=lossy' > "$w/.git/info/attributes"
+git -C "$w" config filter.lossy.clean cat
+git -C "$w" config filter.lossy.smudge 'sed s/two/three/'
+echo two > "$w/a.txt"
+settle main feat/x
+expect "work whose content does not arrive stops" 3
+check "content that did not arrive stays in the stash" '[ "$(our_stashes)" = 1 ] && grep -q "not every changed file arrived" "$dir/out"'
+
+repo
+# A filter that drops content as git stores it.
+echo 'a.txt filter=strip' > "$w/.git/info/attributes"
+git -C "$w" config filter.strip.clean 'sed /local-only/d'
+git -C "$w" config filter.strip.smudge cat
+printf 'two\nlocal-only\n' > "$w/a.txt"
+settle main feat/x
+expect "work that a filter drops on the way stops" 3
+
+repo
 echo two > "$w/a.txt"
 git -C "$w" config remote.origin.fetch '+refs/heads/other:refs/remotes/origin/other'
 git -C "$w" update-ref -d refs/remotes/origin/main

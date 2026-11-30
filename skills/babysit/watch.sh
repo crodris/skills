@@ -332,7 +332,9 @@ labeled() {
   return 1
 }
 
-for bot in $(jq -r '.[]' <<<"$forced"); do
+# A Windows jq writes CRLF, and $(...) drops only the last CR, so each jq call
+# that can print several lines drops them with tr.
+for bot in $(jq -r '.[]' <<<"$forced" | tr -d '\r'); do
   labeled "$bot" ||
     finish usage "--rerequest $bot: no $bot finding on pull request $pr carries its own Critical or Major label"
 done
@@ -388,7 +390,7 @@ v() { jq -r "$@" <<<"$verdict"; }
 # rate limit means no review was spent, and posts only after --retry-in.
 rerequest() {
   local bot comment rc
-  for bot in $(jq -r '.[]' <<<"$1"); do
+  for bot in $(jq -r '.[]' <<<"$1" | tr -d '\r'); do
     [ "$(jq --arg b "$bot" 'has($b)' <<<"$rerequested")" = false ] || continue
     if member "$bot" "$retry"; then
       [ $((SECONDS - start)) -ge "$retry_in" ] || continue
@@ -436,7 +438,7 @@ pr_ci_configured() {
     pr_ci=no
     if out=$(gh api --method GET "repos/$repo/contents/.github/workflows" -f ref="$base_ref" 2>"$errfile"); then
       if paths=$(jq -r '(if type == "array" then .[] else empty end)
-        | select(.type == "file" and (.name | test("\\.ya?ml$"))) | .path' <<<"$out" 2>"$errfile"); then
+        | select(.type == "file" and (.name | test("\\.ya?ml$"))) | .path' <<<"$out" 2>"$errfile" | tr -d '\r'); then
         while IFS= read -r path; do
           [ -n "$path" ] || continue
           file=$(gh api --method GET -H 'Accept: application/vnd.github.raw' "repos/$repo/contents/$path" -f ref="$base_ref" 2>"$errfile") || {

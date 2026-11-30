@@ -3,7 +3,8 @@
 # names in its Companion skills table against a fresh clone of the repository the
 # skills CLI lock file says it came from, at the branch or tag it records as `ref`. Exits 1 when any skill differs or is missing.
 #
-# __pycache__ folders are ignored, since running a skill's Python scripts writes them.
+# __pycache__ folders are ignored, since running a skill's Python scripts writes them,
+# and so is a CR at a line end.
 # Needs network access. Set SKILL_LOCK and SKILLS_DIR to check another install.
 
 set -euo pipefail
@@ -43,7 +44,8 @@ while IFS=$'\x1f' read -r name url ref path; do
   clone="$work/${url//[^A-Za-z0-9]/_}@${ref//[^A-Za-z0-9]/_}"
   [ -d "$clone" ] || git clone -q --depth 1 ${ref:+--branch "$ref"} "$url" "$clone"
   sha=$(git -C "$clone" rev-parse --short HEAD)
-  if diff -rq -x __pycache__ -x .git "$clone/$path" "$installed/$name" > "$work/diff" 2>&1; then
+  # core.autocrlf can give the clone and the install different line endings.
+  if diff -rq --strip-trailing-cr -x __pycache__ -x .git "$clone/$path" "$installed/$name" > "$work/diff" 2>&1; then
     echo "ok: $name matches $url${ref:+#$ref}@$sha"
   else
     echo "DIFFERS: $name from $url${ref:+#$ref}@$sha"

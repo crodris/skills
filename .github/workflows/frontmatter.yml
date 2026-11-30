@@ -27,3 +27,57 @@ jobs:
 
       - name: Check versions are in sync
         run: bin/sync-versions.sh && git diff --exit-code
+
+  windows:
+    name: Verify on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git for Windows turns core.autocrlf on by default. Set it before the
+      # checkout, so the run covers the line endings a default clone gets.
+      - name: Turn core.autocrlf on
+        run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@v6
+
+      # Python 3.15 reads files as UTF-8 by default, so a newer Python would
+      # pass the Windows code page checks without testing them.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: false
+
+      # The versions are read from the Linux workflows, so each pin lives once.
+      # Each pattern needs a version, so a pin in another form fails the step.
+      - name: Install Claude Code and SkillSpector
+        run: |
+          claude=$(grep -oE '@anthropic-ai/claude-code@[0-9][0-9A-Za-z.-]*' .github/workflows/plugin-validate.yml)
+          skillspector=$(grep -oE 'git\+https://github\.com/NVIDIA/skillspector\.git@[0-9a-f]{40}' .github/workflows/skillspector.yml)
+          npm i -g "$claude"
+          uv tool install "$skillspector"
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      # The runner's own jq writes CRLF, which the third line shows.
+      - name: Show the setup under test
+        run: |
+          git config --get core.autocrlf
+          command -v jq && jq --version
+          jq -n -r '"a"' | od -c
+          python3 -c 'import sys; print(sys.version, sys.stdout.encoding)'
+
+      # verify-each.sh prints the command it would run for the checked-out
+      # commit. A config with no verify command gets the last argument, `false`.
+      - name: Run the verify line from .full-send/config.md
+        run: |
+          verify=$(bash skills/prove/verify-each.sh --print . HEAD false | tail -n 1 | cut -f 2-)
+          echo "$verify"
+          bash -c "$verify"
+
+      - name: Check the verify line changed no file
+        run: git diff --exit-code
