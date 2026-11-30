@@ -23,6 +23,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MARKETPLACE="$REPO_ROOT/.claude-plugin/marketplace.json"
 README="$REPO_ROOT/README.md"
+# Every snippet below passes bash UTF-8, whatever the Windows code page is.
+export PYTHONIOENCODING=utf-8
 
 if [ ! -f "$MARKETPLACE" ]; then
   echo "No marketplace manifest found at $MARKETPLACE" >&2
@@ -55,8 +57,8 @@ while IFS='	' read -r name version; do
     python3 - "$README" "$name" "$version" <<'PY'
 import re, sys
 path, name, version = sys.argv[1:]
-text = open(path).read()
-open(path, 'w').write(re.sub(r'^### %s \(v[^)]*\)' % re.escape(name), '### %s (v%s)' % (name, version), text, flags=re.M))
+text = open(path, encoding='utf-8').read()
+open(path, 'w', encoding='utf-8', newline='\n').write(re.sub(r'^### %s \(v[^)]*\)' % re.escape(name), '### %s (v%s)' % (name, version), text, flags=re.M))
 PY
     changed=1
   else
@@ -65,10 +67,11 @@ PY
   fi
 done < <(python3 -c "
 import json, sys
-data = json.load(sys.stdin)
+sys.stdout.reconfigure(newline='\n')
+data = json.load(open(sys.argv[1], encoding='utf-8'))
 for p in data.get('plugins', []):
     print('%s\t%s' % (p.get('name', ''), p.get('version', '')))
-" < "$MARKETPLACE")
+" "$MARKETPLACE")
 
 # --- Sync SKILL.md frontmatter and plugin.json versions ---
 #
@@ -80,11 +83,21 @@ skill_report=$(python3 - "$MARKETPLACE" "$REPO_ROOT" <<'PY'
 import json, os, re, sys
 
 marketplace, repo_root = sys.argv[1], sys.argv[2]
-data = json.load(open(marketplace))
+sys.stdout.reconfigure(newline='\n')
+data = json.load(open(marketplace, encoding='utf-8'))
 VERSION = re.compile(r'^version:[ \t]*(\S*)[ \t]*$', re.M)
 
 def frontmatter(text):
     return re.match(r'---\n(.*?\n)---\n', text, re.S)
+
+def read(path):
+    return open(path, encoding='utf-8').read()
+
+def write(path, text):
+    open(path, 'w', encoding='utf-8', newline='\n').write(text)
+
+def shown(path):
+    return os.path.relpath(path, repo_root).replace(os.sep, '/')
 
 MANIFEST_VERSION = re.compile(r'("version"[ \t]*:[ \t]*")([^"]*)(")')
 
@@ -96,26 +109,26 @@ for plugin in data.get('plugins', []):
     if isinstance(source, str):
         manifest = os.path.join(repo_root, os.path.normpath(source), '.claude-plugin', 'plugin.json')
         if os.path.isfile(manifest):
-            text = open(manifest).read()
+            text = read(manifest)
             found = MANIFEST_VERSION.search(text)
             if not found:
-                print('nomanifestversion\t%s' % os.path.relpath(manifest, repo_root))
+                print('nomanifestversion\t%s' % shown(manifest))
             elif found.group(2) != version:
-                open(manifest, 'w').write(text[:found.start(2)] + version + text[found.end(2):])
-                print('synced\t%s\t%s' % (os.path.relpath(manifest, repo_root), version))
+                write(manifest, text[:found.start(2)] + version + text[found.end(2):])
+                print('synced\t%s\t%s' % (shown(manifest), version))
     for path in plugin.get('skills', []) or []:
         skill_md = os.path.join(repo_root, os.path.normpath(os.path.join(source if isinstance(source, str) else '.', path)), 'SKILL.md')
         if not os.path.isfile(skill_md):
             continue
-        text = open(skill_md).read()
+        text = read(skill_md)
         fm = frontmatter(text)
         found = fm and VERSION.search(fm.group(1))
         if not found:
-            print('noversion\t%s' % os.path.relpath(skill_md, repo_root))
+            print('noversion\t%s' % shown(skill_md))
         elif found.group(1) != version:
             start = fm.start(1) + found.start(1)
-            open(skill_md, 'w').write(text[:start] + version + text[fm.start(1) + found.end(1):])
-            print('synced\t%s\t%s' % (os.path.relpath(skill_md, repo_root), version))
+            write(skill_md, text[:start] + version + text[fm.start(1) + found.end(1):])
+            print('synced\t%s\t%s' % (shown(skill_md), version))
 PY
 )
 
@@ -138,7 +151,8 @@ claim_report=$(python3 - "$MARKETPLACE" "$REPO_ROOT" <<'PY'
 import json, os, sys
 
 marketplace, repo_root = sys.argv[1], sys.argv[2]
-data = json.load(open(marketplace))
+sys.stdout.reconfigure(newline='\n')
+data = json.load(open(marketplace, encoding='utf-8'))
 
 claims = {}
 for plugin in data.get('plugins', []):
@@ -154,13 +168,16 @@ if os.path.isdir(skills_dir):
         if os.path.isfile(os.path.join(skills_dir, entry, 'SKILL.md')):
             on_disk.add(os.path.join('skills', entry))
 
+def shown(path):
+    return path.replace(os.sep, '/')
+
 for path in sorted(on_disk - set(claims)):
-    print('unclaimed\t%s' % path)
+    print('unclaimed\t%s' % shown(path))
 for path, owners in sorted(claims.items()):
     if path not in on_disk:
-        print('missing\t%s\t%s' % (path, ', '.join(owners)))
+        print('missing\t%s\t%s' % (shown(path), ', '.join(owners)))
     elif len(owners) > 1:
-        print('shared\t%s\t%s' % (path, ', '.join(owners)))
+        print('shared\t%s\t%s' % (shown(path), ', '.join(owners)))
 PY
 )
 

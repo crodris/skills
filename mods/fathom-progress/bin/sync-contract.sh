@@ -58,7 +58,7 @@ def claims(plugin):
     base = source if isinstance(source, str) else '.'
     return [os.path.normpath(os.path.join(base, path)) for path in plugin.get('skills') or []]
 
-marketplace = json.load(open(os.path.join(root, '.claude-plugin', 'marketplace.json')))
+marketplace = json.loads(read('.claude-plugin', 'marketplace.json'))
 skills = []
 for wanted in ('execute', 'scaffold'):
     owners = [p for p in marketplace.get('plugins', []) if os.path.join('skills', wanted) in claims(p)]
@@ -73,7 +73,7 @@ def lines(values):
     return '[\n' + ''.join('  %s,\n' % json.dumps(v, ensure_ascii=False) for v in values) + ']'
 
 out = os.path.join(root, 'mods', 'fathom-progress', 'hooks', 'contract.fixtures.ts')
-open(out, 'w', encoding='utf-8').write(
+open(out, 'w', encoding='utf-8', newline='\n').write(
     '// Written by mods/fathom-progress/bin/sync-contract.sh from the Fathom skills. Do not edit:\n'
     '// run the script again.\n'
     '\n'

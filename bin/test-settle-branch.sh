@@ -112,7 +112,8 @@ got=0
 (cd "$w/sub" && bash "$SETTLE" main feat/x) > "$dir/out" 2>&1 || got=$?
 expect "a run from a subdirectory settles" 0
 check "the changed file at the root arrived" '[ "$(cat "$w/a.txt")" = two ]'
-check "the SETTLED line names the root" 'grep -q "^SETTLED feat/x $(cd "$w" && pwd -P)$" "$dir/out"'
+# Reached through git's spelling, as the script does: Git Bash has two spellings for the temp folder.
+check "the SETTLED line names the root" 'grep -q "^SETTLED feat/x $(cd "$(git -C "$w" rev-parse --show-toplevel)" && pwd -P)$" "$dir/out"'
 
 repo
 echo two > "$w/a.txt"

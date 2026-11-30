@@ -9,7 +9,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 home="$tmp/codex home"
 
-meta() { jq -nc --arg cwd "$1" '{type: "session_meta", payload: {cwd: $cwd}}'; }
+# The cwd goes in on stdin, since Git Bash rewrites a /path argument to a Windows jq into C:/...
+meta() { printf '%s' "$1" | jq -Rc '{type: "session_meta", payload: {cwd: .}}'; }
 # event <total> [<primary percent> <primary minutes> <secondary percent> <secondary minutes>]
 event() {
   if [ $# -eq 1 ]; then

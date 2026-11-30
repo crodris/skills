@@ -21,6 +21,7 @@ python3 -I - "$root" <<'PY'
 import json, re, sys
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 root = Path(sys.argv[1])
 AGGREGATES = ["verify:ci", "verify", "ci", "check", "validate", "preflight", "test:ci", "all"]
 found = []

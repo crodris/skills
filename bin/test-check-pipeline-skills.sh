@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # test-check-pipeline-skills.sh - run bin/check-pipeline-skills.sh against a scratch
 # upstream repository, lock file, and install, and check that it passes a matching
-# install, compares a pinned skill at its recorded ref, and fails on a changed file, a skill missing from the lock file, or a table
-# with no skills in it.
+# install, including one from a source path outside the Windows code page,
+# compares a pinned skill at its recorded ref, and fails on a changed file, a
+# skill missing from the lock file, or a table with no skills in it.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-pipeline-skills.sh"
@@ -39,6 +40,11 @@ dir=$(scratch)
 mkdir -p "$dir/installed/demo/__pycache__"
 printf 'bytecode\n' > "$dir/installed/demo/__pycache__/x.pyc"
 expect "__pycache__ is ignored" 0 "$dir"
+
+dir=$(scratch)
+mv "$dir/upstream" "$dir/upstream←"
+sed 's|/upstream"|/upstream←"|g' "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
+expect "a source outside the Windows code page matches" 0 "$dir"
 
 dir=$(scratch)
 printf 'local edit\n' >> "$dir/installed/other/SKILL.md"

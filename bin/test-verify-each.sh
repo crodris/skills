@@ -6,6 +6,9 @@ set -euo pipefail
 
 EACH="$(cd "$(dirname "$0")/.." && pwd)/skills/prove/verify-each.sh"
 failures=0
+# Git Bash's ln -s copies unless asked for real links, which Windows allows in
+# Developer Mode. macOS and Linux ignore the variable.
+export MSYS=winsymlinks:nativestrict
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
