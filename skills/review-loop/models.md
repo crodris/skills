@@ -45,7 +45,8 @@ When every report is in, compare all three with the record, and return `BLOCKED`
 
 ## Fallback
 
-`sol` falls back when the run is outside T3 Code or inside a subagent or child task, since the completion notice reaches only the top-level thread.
+`sol` falls back when the run is outside T3 Code or inside a Claude Code subagent (the Agent tool), since that subagent's notices reach only the session that started it.
+A T3 Code `delegate_task` child receives its own delegates' notices, so it does not fall back.
 It also falls back when `orchestrator_capabilities` offers no matching model, when it fails with a credit, quota, usage-limit, or rate-limit error, or when it fails twice for any other reason.
 That fallback replaces the Review section's rule that a subagent failing twice is `BLOCKED`.
 Its fallback is the role's model in the table in `SKILL.md` as written, before the slot sets the row, or `opus` for `final`.

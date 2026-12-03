@@ -7,6 +7,7 @@ A change that touches `.full-send/config.md` or `.ship/config.md` is never light
 
 Fetch the base as the Fetching the base section of `../full-send/boundary.md` says.
 Then resolve the lane from every file the change ships: whatever differs from `origin/<base>`, committed or not, plus the untracked files that belong to it.
+A rename counts as both its old and its new path.
 
 - Security: any changed file matches `security-paths`.
   A third subagent, or one per model when `models.md` sets several for `security`, reviews the diff for security alone, beside Standards and Spec, in every pass they run.
@@ -20,7 +21,7 @@ Security outranks light.
 A bot that shows up later never turns a standard run light.
 No lane skips verify, the bots, or the merge gate.
 
-Re-check the lane before every push and merge.
+Re-check the lane before every push.
 A light run whose fixes reach a file outside `light-paths` runs a full-diff Standards and Spec round on the next pass, and one that reaches `security-paths` adds the security subagent to that round.
 
 ## Fix passes in the light lane

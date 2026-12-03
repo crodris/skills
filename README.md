@@ -66,7 +66,7 @@ The `reviewers` line in `.full-send/config.md`, such as `reviewers: spec=fable+o
 Each run section lists every reviewer call's usage: Claude tokens, and for Sol the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
 `bots: none` makes `babysit` treat CodeRabbit and Greptile as absent, so `review-loop` reviews before each push in their place.
 With a table bot present, the panel does a first whole-diff read and a last read of every commit since, once a pass commits nothing and has no blocking bot or CI finding, and it reads again after any fix that the last read pushes.
-`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they launch a Sonnet thread unless called with `keep-model`.
+`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code, or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.

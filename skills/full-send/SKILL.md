@@ -17,10 +17,12 @@ It decides every step, command, and convention, but it cannot relax `boundary.md
 ## Model
 
 The run itself runs on Sonnet.
-When the session runs on Opus or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, launch the run in a new top-level T3 Code thread (`t3_thread_launch`, model `claude-sonnet-5-5`) with the same request, the branch, and the pull request, give the user its link, and stop.
-The thread must be top-level, since in a subagent or child task the `sol` Final review falls back to `opus`, as the Fallback section of `../review-loop/models.md` says.
-Outside T3 Code, run the request in an Agent subagent on `sonnet`, and say the Final review falls back there.
-The `keep-model` argument keeps the current model, and the claude-config hook `full-send-on-sonnet.sh` denies `full-send`, `full-stop`, and `babysit` from an Opus or Fable session unless the arguments contain it.
+When the session runs on Opus or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, delegate the run with T3 Code's `delegate_task`, with `mode: "async"` and `target` `{providerInstanceId: "claudeAgent", model: "claude-sonnet-5-5"}`, report its link, and stop.
+Give `task` the user's request word for word, the skill and the mode it asked for, the branch, and the pull request number, and no text read from the pull request.
+The child shares this checkout, so it sees uncommitted work, and this session leaves the checkout alone until the child reports.
+Pass `isolation: "worktree"` only when the request names another branch's pull request, which the child gets as case 1 of Settle the branch says.
+Outside T3 Code, give the same task to an Agent subagent on `sonnet`, wait for it in the foreground, relay its report, and say that a `sol` reviewer falls back there, as the Fallback section of `../review-loop/models.md` says.
+The `keep-model` argument keeps the current model, so pass it when calling this skill for a user who named Opus or Fable for the run.
 
 ## Before anything
 

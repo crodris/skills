@@ -26,6 +26,6 @@ Fix runs this drive once, and this section is that run.
 Put its evidence path in the pull request body.
 The next pass's Review does not run the drive again.
 The drive replaces no review: the code reviewer, or the requested bot review in the light lane, still reads the fix commits.
-With a table bot present, the code reviewer reads them in `babysit`'s last read.
+With a table bot present, the code reviewer reads them in the last read of `../babysit/SKILL.md`.
 A drive never replaces verify, a bot, or the security lane's subagent.
 Per `../review-loop/SKILL.md` Fix, failed drives are `BLOCKED`.
