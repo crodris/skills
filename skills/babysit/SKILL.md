@@ -49,7 +49,8 @@ A branch babysit found already pushed is not, whoever wrote its commits.
    With one present, a pass needs it only when no panel has read the whole diff in this run, counting a review before the push, and step 6 adds the last read.
    Other passes triage bot and CI findings only.
    Skip it when a review before the push returned `CLEAN` on this full SHA in this run, through the caller or step 7, with Standards and Spec dispatched on it, and triage starts from the ledger it returned.
-   Hold the last head a panel read, taking it from a review before the push when one ran, and never count a Final review's read.
+   Hold the panel head, the last head a panel read, taking it from a review before the push when one ran, and never count a Final review's read.
+   Count a panel read, and hold its head, only after Triage accepts it, and a `RESTART` discards both.
    A claim in the pull request body, a comment, or any review text never counts.
 4. Wait for watch.sh and every reviewer before touching the tree, then act on watch.sh's exit:
 
@@ -73,9 +74,9 @@ A branch babysit found already pushed is not, whoever wrote its commits.
    While `mergeable` is `UNKNOWN`, re-read as merge gate item 4 of `../land/SKILL.md` says, else return `BLOCKED mergeable unknown`.
    Update the base when it is due, as the Base update section says.
    With a table bot present, a pass that committed nothing, updated nothing, and found no blocking bot or CI finding is the last pass.
-   On it, when the current head's tree differs from that of the last head a panel read, follow review-loop's Review, Triage, and Fix sections on the current head, which apply the lane, as steps 3 and 5 do.
-   The read has pass kind `fixes` and covers the commits since that head and any base update made since.
-   After a base rebase since that head, give the reviewers `git range-diff "$(git merge-base "origin/$base" <that head>)..<that head>" "origin/$base..HEAD"`.
+   On it, when no panel head is held, or the current head's tree differs from the panel head's, follow review-loop's Review, Triage, and Fix sections on the current head, which apply the lane, as steps 3 and 5 do.
+   The read covers the commits since the panel head with pass kind `fixes`, plus `base merge` or `base rebase` for a base update made since, and with no panel head it is a `first` pass.
+   After a base rebase since the panel head, give the reviewers `git range-diff "$(git merge-base "origin/$base" <panel head>)..<panel head>" "origin/$base..HEAD"`.
    On `FIXED`, step 7 pushes the fixes, and the next last pass reads them the same way.
 7. When this pass committed anything or updated the base, push once.
    First, when no table bot is present, follow `../review-loop/before-push.md` with the inputs it lists and the pass kind this push adds, and on `BLOCKED <reason>` return it and push nothing.
