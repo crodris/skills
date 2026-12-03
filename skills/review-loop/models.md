@@ -57,7 +57,7 @@ Record each one as an informational ledger line, such as `F7 informational revie
 
 It applies only when the slot names `final`, and not when `light-paths` is set and every changed file matches it, as `lanes.md` resolves paths, with the config file never matching.
 It runs only from step 5 of `before-push.md`.
-Each call is described `review-loop: Final <the SHA's first 7 characters>` and is not a round for the Stops section of `before-push.md`, so its blocking findings count toward the round whose `CLEAN` started it.
+Each call is described `review-loop: Final <the SHA's first 7 characters>` and is not a round for the Stops section of `before-push.md`, so its blocking findings count toward the round that started it.
 Do not run the Stops check on that round again, and its count, Final findings included, is the round before's count for the next round.
 A run makes at most two calls that return a usable report.
 
@@ -65,13 +65,16 @@ Make the first call when no ledger line has a source that starts with `Final`.
 Dispatch the final model alone on the whole diff against `base`, with Spec's brief.
 Record the read as an informational ledger line with source `Final (<model>)`, and give its findings that source.
 Triage and Fix them like any other findings.
-On `FIXED <sha>`, start the next round with pass kind `fixes`, as step 5 of `before-push.md` says, so every reviewer reads the fix.
+With no table bot, on `FIXED <sha>`, start the next round with pass kind `fixes`, as step 5 of `before-push.md` says, so every reviewer reads the fix.
+With a table bot present, that step starts no round, so on `FIXED <sha>` make the second call on the fix instead.
 On `RESTART` or `BLOCKED <reason>`, return `BLOCKED <reason>`, and when nothing blocks, hand `CLEAN` back to step 5.
 
-Make the second call when a later round returns `CLEAN`, a first-call finding blocked, and no ledger line has the source `Final (<model>) confirm`.
+Make the second call when a later round returns `CLEAN` (with a table bot present, when the fix is committed), a first-call finding blocked, and no ledger line has the source `Final (<model>) confirm`.
 Brief it with the full SHA, the Review section's read-only and severity lines, the ledger line of each first-call finding that blocked, and the fix commits since the first call.
 Ask whether each finding is resolved and whether the fixes broke anything.
 Record the read as an informational ledger line with source `Final (<model>) confirm`, and give its findings that source.
 A finding it calls still open is disputed twice, so return `BLOCKED` with both sides, and the user decides.
-Triage and Fix its new findings like any other, and the round after a fix reads it with no further call.
+Triage and Fix its new findings like any other.
+With no table bot, the round after a fix reads it with no further call.
+With a table bot present, no round follows, so hand `CLEAN` back to step 5 on the new head, and babysit's last read covers the fix.
 When nothing blocks, hand `CLEAN` back to step 5.

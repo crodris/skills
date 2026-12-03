@@ -62,7 +62,7 @@
 # line. gh's stderr is passed through, never hidden.
 # The first poll that finds the pull request open on <head-sha> appends
 # "<head-sha> <UTC time>" to full-send/watch.log under $XDG_STATE_HOME, or under
-# ~/.local/state when that is unset or not absolute, so a push gate can tell
+# ~/.local/state when that is unset or not absolute, so a merge gate can tell
 # that this head was watched. A failed write warns on stderr and changes no exit.
 # Requires bash, gh, and jq.
 

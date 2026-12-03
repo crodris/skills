@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v4.4.0)
+### full-send (v4.5.0)
 
 Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
 Each one ends with a result line that the next one reads.
@@ -53,7 +53,7 @@ Each one ends with a result line that the next one reads.
 | `full-stop` | Runs `full-send` in hold mode, stopping at a green pull request for you to merge | full stop |
 | `prove` | Runs the project's own verify gates until clean, then commits when the caller asks it to | prove or verify a change |
 | `file-pr` | Opens or updates the pull request, with its title, body, and secrets check | file a pull request |
-| `babysit` | Runs each pass: CI and the review bots, `review-loop`, one push, base updates | babysit, watch, or monitor a pull request |
+| `babysit` | Runs each pass: CI and the review bots, `review-loop` on the first and last reads (every pass with no table bot), one push, base updates | babysit, watch, or monitor a pull request |
 | `review-loop` | Reviews with Standards and Spec subagents, triages every finding into a ledger, and fixes the blocking ones in one batch | run one review-and-fix pass |
 | `land` | Checks the merge gate, merges with the repository's merge method, watches the release, and cleans up | land a ready pull request |
 
@@ -65,6 +65,8 @@ The `reviewers` line in `.full-send/config.md`, such as `reviewers: spec=fable+o
 `final` adds one review of the whole diff before a push, plus one call that confirms its fixes when it finds a blocking issue, and the Final review section of `skills/review-loop/models.md` says when it applies.
 Each run section lists every reviewer call's usage: Claude tokens, and for Sol the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
 `bots: none` makes `babysit` treat CodeRabbit and Greptile as absent, so `review-loop` reviews before each push in their place.
+With a table bot present, the panel does a first whole-diff read and a last read of every commit since, once a pass commits nothing and has no blocking bot or CI finding, and it reads again after any fix that the last read pushes.
+`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they launch a Sonnet thread unless called with `keep-model`.
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.

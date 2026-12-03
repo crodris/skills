@@ -12,9 +12,10 @@ Inputs: the committed head, `base`, the pull request if one is open, what change
    With no pull request open, Spec checks the diff against what changed and why.
 3. Follow the Triage section, where a step that reads the pull request reads nothing while none is open, and step 2 compares the pinned SHA with `git rev-parse HEAD`.
 4. Follow the Fix section, which commits through `../prove/SKILL.md`.
-5. On `FIXED <sha>`, start the next round on the new head with pass kind `fixes`.
+5. With a table bot present, a round on the whole diff is the only round: on `FIXED <sha>`, go to the Final review section of `models.md` on the new head, which reads the whole diff including those fixes, instead of starting another round.
+   With no table bot, on `FIXED <sha>`, start the next round on the new head with pass kind `fixes`.
    On `CLEAN`, when the Final review section of `models.md` applies, follow it, which can start the next round or return `BLOCKED <reason>` instead.
-   Then return `CLEAN <sha>`, where `<sha>` is the full SHA the last round read, with the ledger, the lane, the round count, the last `PASS` line from prove, and the drive's evidence path when a drive ran in any round.
+   Then return `CLEAN <sha>`, where `<sha>` is the full head after the last round or Final review, with the panel head (the SHA the last round read), the ledger, the lane, the round count, the last `PASS` line from prove, and the drive's evidence path when a drive ran in any round.
    On `RESTART` or `BLOCKED <reason>`, return `BLOCKED <reason>` and push nothing.
 
 The caller pushes only while `git rev-parse HEAD` equals that `<sha>`, and returns `BLOCKED` otherwise.

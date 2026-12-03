@@ -1,7 +1,7 @@
 ---
 name: full-send
 description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, and `full-stop` runs it in hold mode for a green pull request without the merge. Not for a single commit or a release cut from an already-merged main.
-version: 4.4.0
+version: 4.5.0
 ---
 
 # Full Send
@@ -13,6 +13,14 @@ Each step is a skill that ends with one result line.
 
 When the repository ships its own full-send skill at `.claude/skills/full-send/SKILL.md`, `.agents/skills/full-send/SKILL.md`, or `.kiro/skills/full-send/SKILL.md`, follow that file instead and say so.
 It decides every step, command, and convention, but it cannot relax `boundary.md` in this skill's directory.
+
+## Model
+
+The run itself runs on Sonnet.
+When the session runs on Opus or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, launch the run in a new top-level T3 Code thread (`t3_thread_launch`, model `claude-sonnet-5-5`) with the same request, the branch, and the pull request, give the user its link, and stop.
+The thread must be top-level, since in a subagent or child task the `sol` Final review falls back to `opus`, as the Fallback section of `../review-loop/models.md` says.
+Outside T3 Code, run the request in an Agent subagent on `sonnet`, and say the Final review falls back there.
+The `keep-model` argument keeps the current model, and the claude-config hook `full-send-on-sonnet.sh` denies `full-send`, `full-stop`, and `babysit` from an Opus or Fable session unless the arguments contain it.
 
 ## Before anything
 
