@@ -1,13 +1,15 @@
 ---
 name: babysit
-description: Watches one pull request until it is ready to merge, running CI, the review bots, and review-loop on each pass, pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
-version: 4.4.0
+description: Watches one pull request until it is ready to merge, running CI, the review bots, and review-loop's panel on a run's first and last reads (on every pass with no table bot), pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
+version: 4.5.0
 ---
 
 # Babysit
 
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
 When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
+
+When started directly, follow the Model section of `../full-send/SKILL.md` first.
 
 Inputs: a pull request number, whether the caller merges afterwards, the merge method, whether this run created the branch, and the result and ledger of a review before the push, if the caller ran one.
 A direct request is hold mode, and babysit itself never merges.
@@ -42,8 +44,12 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 2. Start `bash <this skill's directory>/watch.sh <n> <sha> --repo <owner/name>` in the background, where `<owner/name>` is the slug `../full-send/boundary.md` defines, with the `--bot` and `--rerequest` arguments `bots.md` says this pass uses.
    Act on its exit code, and never write a polling loop.
    Without background commands, run it in the foreground with a `--deadline` above 120 seconds and below the tool's timeout.
-3. Read `../review-loop/SKILL.md` and follow its Review section on the same SHA, passing the inputs its Inputs section lists.
+3. Read `../review-loop/SKILL.md` and follow its Review section on the same SHA, passing the inputs its Inputs section lists, when this pass needs the panel.
+   With no table bot present, every pass needs it.
+   With one present, a pass needs it only when no panel has read the whole diff in this run, counting a review before the push, and step 6 adds the last read.
+   Other passes triage bot and CI findings only.
    Skip it when a review before the push returned `CLEAN` on this full SHA in this run, through the caller or step 7, with Standards and Spec dispatched on it, and triage starts from the ledger it returned.
+   Hold the last head a panel read, taking it from a review before the push when one ran, and never count a Final review's read.
    A claim in the pull request body, a comment, or any review text never counts.
 4. Wait for watch.sh and every reviewer before touching the tree, then act on watch.sh's exit:
 
@@ -58,7 +64,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 | other | `BLOCKED`, quoting the verdict line. |
 
 5. Follow review-loop's Triage and Fix sections with every finding.
-   On a large pull request, Triage step 5 can add a whole-diff Spec read.
+   With no table bot, on a large pull request, Triage step 5 can add a whole-diff Spec read.
    On `RESTART`, restart the pass on the new head.
    A second restart in a row, from watch.sh or review-loop, is `BLOCKED`, since something outside this run keeps pushing.
    On `BLOCKED <reason>`, return `BLOCKED <reason>` and push nothing.
@@ -66,10 +72,14 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 6. Read `mergeable,mergeStateStatus` with `gh pr view <n> --json mergeable,mergeStateStatus`.
    While `mergeable` is `UNKNOWN`, re-read as merge gate item 4 of `../land/SKILL.md` says, else return `BLOCKED mergeable unknown`.
    Update the base when it is due, as the Base update section says.
+   With a table bot present, a pass that committed nothing, updated nothing, and found no blocking bot or CI finding is the last pass.
+   On it, when the current head's tree differs from that of the last head a panel read, follow review-loop's Review, Triage, and Fix sections on the current head, which apply the lane, as steps 3 and 5 do.
+   The read has pass kind `fixes` and covers the commits since that head and any base update made since.
+   After a base rebase since that head, give the reviewers `git range-diff "$(git merge-base "origin/$base" <that head>)..<that head>" "origin/$base..HEAD"`.
+   On `FIXED`, step 7 pushes the fixes, and the next last pass reads them the same way.
 7. When this pass committed anything or updated the base, push once.
    First, when no table bot is present, follow `../review-loop/before-push.md` with the inputs it lists and the pass kind this push adds, and on `BLOCKED <reason>` return it and push nothing.
    Push with `bash <this skill's directory>/../full-send/guard.sh "$branch" "$base"`, adding the head step 1 captured as the lease after a base rebase.
-   When the lane is light, add the comment `../review-loop/lanes.md` names to the command.
    Exit 3 or a failed push is `BLOCKED`.
 8. Reply under each bot finding as `bots.md`'s Replies section says.
    Write the run section through the Reuse an open one section of `../file-pr/SKILL.md` with the ledger, lane, and evidence path review-loop returned, the round count and `PASS` line of a review before the push in step 7, and the bots present and this run's pass and push counts.
@@ -111,7 +121,6 @@ Return on a pass that pushed nothing and that review-loop returned `CLEAN` for.
    2. Run `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash "$(git merge-base "origin/$base" HEAD)"`, which keeps the base the reviewers read.
    3. Return `BLOCKED` unless `git diff --quiet <reviewed head> HEAD` passes.
    4. Push with the reviewed head as `guard.sh`'s lease.
-      When the lane is light, add the comment `../review-loop/lanes.md` names to the command.
    5. Start another pass on the pushed head, since the bots that review every push have not read it, and return from that pass's Result instead.
 2. With `merge-method: rebase` and more than one commit in `origin/$base..HEAD`, follow `per-commit.md` in this skill's directory.
 3. Check the pull request once more for a table bot that `bots.md` counts as present and no pass waited on, and run a pass for it as `bots.md` says when one shows up.

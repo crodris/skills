@@ -1,7 +1,7 @@
 ---
 name: review-loop
-description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit on every pass, by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
-version: 4.4.0
+description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit for a run's panel reads (every pass with no table bot, else the first and last), by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
+version: 4.5.0
 ---
 
 # Review loop
@@ -27,15 +27,16 @@ The code reviewer is two subagents on the pinned SHA, dispatched in parallel and
   - a secret or token the step prints, logs, or writes where another reader can see it;
   - a delete, force push, reset, or `--admin` with no guard that names what it protects.
 
-Add the Security subagent when a changed file matches `security-paths`, or when the diff changes a step that pushes or merges or that one of Spec's security checks covers, and name in the lane which of the two added it.
-When `light-paths` or `security-paths` is set, or this adds the Security subagent, read `lanes.md` in this skill's directory, which may skip both reviewers or say how the Security subagent runs.
+Add the Security subagent when a changed file matches `security-paths`.
+The panel is Standards, Spec, and the Security subagent when the lane has it, and never the Final review.
+When `light-paths` or `security-paths` is set, read `lanes.md` in this skill's directory, which may skip both reviewers or say how the Security subagent runs.
 When `drive` is set, `../prove/drive.md` says how it changes a fix pass.
 
 Dispatch each as a `general-purpose` subagent, never another agent type such as `coderabbit:code-reviewer`, and never a review CLI or a review skill.
 Give a `sonnet`, `opus`, or `fable` reviewer no checkout of its own, and when the parent lacks that subagent type, start it through `delegate_task` without `isolation`.
 Start every subagent of one dispatch in one message with the subagent tool's background option off, so each report returns to the agent that dispatched it.
 A background subagent's completion notice goes to the top-level session, so a run inside a subagent waits for reports that never reach it.
-Describe each as `review-loop: <Subagent> <the SHA's first 7 characters>`, such as `review-loop: Spec c88f198`, so a push gate can tell which head it read.
+Describe each as `review-loop: <Subagent> <the SHA's first 7 characters>`, such as `review-loop: Spec c88f198`, so the merge gate can tell which head it read.
 Brief each with the full SHA, what changed and why, that its findings feed one batched fix, and that every finding needs exactly one severity from critical, major, minor, nit, and informational, with the Severity section's minor and nit line quoted word for word.
 Also tell each to work read-only: read the change with `git show <sha>:<path>` and the rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code, such as its tests, builds, or package scripts, and never run a command that writes a file, pushes, posts, merges, or changes the pull request.
 
@@ -66,7 +67,7 @@ For a `sol` call, record the usage `models.md` gives, and for any other call, th
 3. When another pull request already makes this one obsolete, return `BLOCKED` naming it, and ask before closing this one.
 4. Check every claim against the code, since reviewers are sometimes wrong.
    Merge reports with one root cause into one finding.
-5. On a later pass, when `git diff --name-only "origin/$base...HEAD"` lists more than 30 paths, the run is not in the light lane, nothing found so far blocks, and the ledger has no line with source `Spec whole diff`, dispatch Spec alone on the whole diff against `base`, as the Review section dispatches, briefs, and labels it, on the Full diff model.
+5. On a later pass with no table bot present, when `git diff --name-only "origin/$base...HEAD"` lists more than 30 paths, the run is not in the light lane, nothing found so far blocks, and the ledger has no line with source `Spec whole diff`, dispatch Spec alone on the whole diff against `base`, as the Review section dispatches, briefs, and labels it, on the Full diff model.
    Wait for it, record the read as an informational ledger line with source `Spec whole diff`, and run steps 2 and 4 again on its findings.
 6. Give every finding an id (`F1`, `F2`) in the ledger, with its source, location, severity, and disposition.
    A finding repeated on a later head keeps its id.
