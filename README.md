@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v4.3.6)
+### full-send (v4.4.0)
 
 Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
 Each one ends with a result line that the next one reads.
@@ -56,6 +56,10 @@ Each one ends with a result line that the next one reads.
 | `babysit` | Runs each pass: CI and the review bots, `review-loop`, one push, base updates | babysit, watch, or monitor a pull request |
 | `review-loop` | Reviews with Standards and Spec subagents, triages every finding into a ledger, and fixes the blocking ones in one batch | run one review-and-fix pass |
 | `land` | Checks the merge gate, merges with the repository's merge method, watches the release, and cleans up | land a ready pull request |
+
+Before it reviews and pushes the branch, including an open pull request's, `full-send` has Gemini Neon, run through T3 Code's Antigravity provider in a worktree of its own, make the branch's changes as simple, lean, and fast as it can, with a reason for each change, including any change to behavior, tests, or dependencies.
+The branch keeps Neon's commit only when the verify gates pass on it with no fixes, and the review loop then reads the simplified branch.
+Outside T3 Code, or when Neon is unavailable, the pass is skipped.
 
 The `reviewers` line in `.full-send/config.md`, such as `reviewers: spec=fable+opus, final=sol`, sets each reviewer's models, with GPT Sol run through T3 Code.
 `final` adds one review of the whole diff before a push, plus one call that confirms its fixes when it finds a blocking issue, and the Final review section of `skills/review-loop/models.md` says when it applies.
@@ -87,7 +91,7 @@ It reads the voice file that `$XDG_CONFIG_HOME/voice/config.md` points at, or `~
 It runs [unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) first when it can be invoked, and keeps a short fallback floor otherwise.
 To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx skills@latest remove voice -g` for an install older than v2.0.0), then `npx skills@latest add crodris/skills -s rewrite -g`.
 
-### council (v1.2.0)
+### council (v1.3.0)
 
 `council` sends the same review or feedback request to four members (Claude Opus, Claude Fable, Claude Sonnet, and GPT Sol) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council.

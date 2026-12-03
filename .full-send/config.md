@@ -10,6 +10,6 @@ base: main
 release: none
 post-merge: none
 merge-method: rebase   # asked
-reviewers: spec=opus, final=sol   # Neon removed 2026-11-29 over Google account ban risk
+reviewers: spec=opus, final=sol
 bots: none
 ```

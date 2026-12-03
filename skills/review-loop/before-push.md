@@ -1,6 +1,6 @@
 # Review before the push
 
-Read by `full-send` and babysit before a push, when step 2 of `../full-send/SKILL.md` or step 7 of `../babysit/SKILL.md` says to, so each push starts CI once and no later push cancels it.
+Read by `full-send` and babysit before a push, when step 3 of `../full-send/SKILL.md` or step 7 of `../babysit/SKILL.md` says to, so each push starts CI once and no later push cancels it.
 A round is one Review, Triage, and Fix on local commits, a pass that pushes nothing.
 
 Inputs: the committed head, `base`, the pull request if one is open, what changed and why, the pass kind, the merge method, whether the branch is exclusively this run's, and the ledger so far.

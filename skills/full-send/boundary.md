@@ -42,7 +42,8 @@ Shipping covers these commands:
 - Reading the repository's other pull requests, and never changing one.
 - Creating and removing the detached worktree and log per commit that `../prove/verify-each.sh` makes under the system temp directory.
 - Creating and appending to the log of watched heads that `../babysit/watch.sh` keeps under the user's state directory.
-- Removing the worktree and `t3/*` branch of a `sol` reviewer this run started, as `../review-loop/models.md` says.
+- Removing the worktree and `t3/*` branch of a `sol` reviewer or of Neon this run started, as `../review-loop/models.md` and `simplify.md` say.
+- Fast-forwarding the shipping branch to Neon's commit, and resetting it back to the pinned SHA, as `simplify.md` says.
 - Running `../review-loop/codex-usage.sh` and recording only the line it prints on stdout, never opening, searching, or printing Codex's session logs any other way.
 
 Writing and deleting a temporary file this run made, outside the repository, is part of shipping when it holds a pull request body or a bot-thread reply.
@@ -54,7 +55,7 @@ Every executable slot (`verify`, `release`, `post-merge`, `drive`) comes from fi
 ## Worktrees
 
 `full-send` case 1, `babysit` Start, and `settle-branch.sh` with `--worktree` make worktrees.
-The frozen install below applies to all three, and `full-send` case 1, `full-send` case 3, and `babysit` Start follow this section and do not restate it.
+The frozen install below applies to all three and to the installs in `simplify.md`, and `full-send` case 1, `full-send` case 3, and `babysit` Start follow this section and do not restate it.
 
 - A checkout is dirty when `git status --porcelain --untracked-files=no` prints anything, and clean otherwise.
 - Get a pull request's head branch by running `git fetch origin "+refs/heads/<head>:refs/remotes/origin/<head>"` and then taking the first case that matches:

@@ -1,7 +1,7 @@
 ---
 name: full-send
 description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, and `full-stop` runs it in hold mode for a green pull request without the merge. Not for a single commit or a release cut from an already-merged main.
-version: 4.3.6
+version: 4.4.0
 ---
 
 # Full Send
@@ -55,22 +55,26 @@ After cases 3 to 6:
    A settled branch equal to `base` is a stop.
 2. For cases 3 and 4, commit a `.full-send/config.md` this run wrote, on its own.
 3. For cases 3 and 4, when the branch has never been pushed and is behind `origin/$base`, run `git rebase --autostash "origin/$base"` and resolve any conflict the way the change intends.
-4. For case 5, go to Call the skills step 4, with the `PASS` line added to the run section through the Reuse an open one section of `../file-pr/SKILL.md`, and stop on its `FAIL`.
+4. For case 5, follow Call the skills step 2 with the `PASS` line, and continue at step 3 when it keeps a commit.
+   Otherwise go to step 5, with the `PASS` and `SIMPLIFY` lines added to the run section through the Reuse an open one section of `../file-pr/SKILL.md`, and stop on its `FAIL`.
 5. For case 6, go to Call the skills step 2 with the `PASS` line in the run section.
 
 ## Call the skills in order
 
 1. Read `../prove/SKILL.md` and follow it with `base`, what changed and why, and a commit message.
    On `FAIL`, stop and push nothing.
-2. Read the open pull request again with Settle the branch's `gh pr list` call, ignoring fork results.
-   When the Which bots are present section of `../babysit/bots.md` finds no table bot present, or when that read finds no pull request and the Final review section of `../review-loop/models.md` applies to the change, follow `../review-loop/before-push.md` with pass kind `first`, the open pull request that read found, the merge method step 4 passes babysit, or with none the one babysit's Inputs resolve, and whether this run created the branch, and stop on `BLOCKED`.
+2. Read `simplify.md` in this skill's directory and follow it with `base`, `$branch`, and the `verify` that the last `PASS` line from prove names.
+   On `BLOCKED`, stop and push nothing.
+   Add its `SIMPLIFY` line to the run section, and a `PASS` line it returns replaces step 1's.
+3. Read the open pull request again with Settle the branch's `gh pr list` call, ignoring fork results.
+   When the Which bots are present section of `../babysit/bots.md` finds no table bot present, or when that read finds no pull request and the Final review section of `../review-loop/models.md` applies to the change, follow `../review-loop/before-push.md` with pass kind `first`, the open pull request that read found, the merge method step 5 passes babysit, or with none the one babysit's Inputs resolve, and whether this run created the branch, and stop on `BLOCKED`.
    Push with `bash <this skill's directory>/guard.sh "$branch" "$base"`, where any nonzero exit is a stop.
-3. Read `../file-pr/SKILL.md` and follow it with the branch, `base`, and a run section holding the summary, the `PASS` line, any drive evidence, and the ledger, lane, and round count of a review before the push, whose `PASS` line replaces step 1's, and whose drive evidence does when a round ran a drive.
+4. Read `../file-pr/SKILL.md` and follow it with the branch, `base`, and a run section holding the summary, the `PASS` line, the `SIMPLIFY` line, any drive evidence, and the ledger, lane, and round count of a review before the push, whose `PASS` line replaces step 1's, and whose drive evidence does when a round ran a drive.
    On `FAIL`, stop.
    On `HANDOFF`, report and end.
-4. Read `../babysit/SKILL.md` and follow it with the pull request, the mode, the resolved merge method, whether this run created the branch, and the result and ledger of a review before the push.
+5. Read `../babysit/SKILL.md` and follow it with the pull request, the mode, the resolved merge method, whether this run created the branch, and the result and ledger of a review before the push.
    In hold mode, and on `AWAITING-APPROVAL` or `BLOCKED`, stop and report.
-5. In merge mode on `READY`, read `../land/SKILL.md` and follow it with the pull request, the `READY` SHA, the branch, `base`, and the worktree this run created or babysit's result line reported, if any.
+6. In merge mode on `READY`, read `../land/SKILL.md` and follow it with the pull request, the `READY` SHA, the branch, `base`, and the worktree this run created or babysit's result line reported, if any.
    On `BLOCKED`, stop and report.
 
 ## Report
@@ -80,6 +84,7 @@ Give one summary with:
 - each skill's result line, in order;
 - the mode and what chose it;
 - how each slot resolved, what the user answered, and whether `.full-send/config.md` was written, or why not;
+- what the simplify pass changed or why it kept nothing;
 - the lane, the bots, the review rounds, the pushes, and any skipped review, from the run section;
 - every decision made on the user's behalf, such as a dropped verify command, a bot skipped as unavailable, or a default taken for an unresolved slot.
 
