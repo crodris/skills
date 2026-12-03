@@ -1,7 +1,7 @@
 ---
 name: council
 description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council". Sends the request to four members (Claude Opus, Claude Fable, Claude Sonnet, and GPT Sol) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Council
@@ -17,8 +17,7 @@ If the user wants to discard the implementation and explore new ideas, skip fixe
 
 The default council is four members.
 When the user names members, use exactly those instead.
-Never seat Gemini Neon on any provider, or any model on `antigravity`, even one the user names, since Antigravity calls risk a ban on the user's Google account.
-Write `failed, not allowed` in its cell and tell the user why.
+A named member outside the table runs on the provider that offers it, such as Gemini Neon on `antigravity`, found with `orchestrator_capabilities` and its name as `search`, and takes the latest model in that family as a table row does.
 Every member runs on high reasoning effort unless the user sets another.
 
 | Member | T3 Code provider | Model |
@@ -32,7 +31,7 @@ Exclude models whose ID or label marks them as an orchestrator before checking w
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
 At runtime, pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
 In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`opus`, `fable`, `sonnet`, and `sol`) so the full catalog is checked before choosing.
-Set the effort with the option each provider lists, such as `effort` for Claude and `reasoningEffort` for Codex.
+Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
 
 ## Failed members

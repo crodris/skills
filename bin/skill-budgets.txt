@@ -2,7 +2,7 @@
 skills/babysit/bots.md 1139
 skills/babysit/per-commit.md 243
 skills/babysit/SKILL.md 1743
-skills/council/SKILL.md 1011
+skills/council/SKILL.md 1014
 skills/execute/agents.md 309
 skills/execute/agents/claude-code.md 531
 skills/execute/agents/kiro.md 214
@@ -43,9 +43,10 @@ skills/rewrite/setup.md 1101
 skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
 skills/scaffold/SKILL.md 1100
-skills/full-send/boundary.md 1160
+skills/full-send/boundary.md 1190
+skills/full-send/simplify.md 985
 skills/full-send/config.md 615
-skills/full-send/SKILL.md 1314
+skills/full-send/SKILL.md 1395
 skills/full-stop/SKILL.md 94
 skills/verification-audit/SKILL.md 929
 skills/worktree-setup/SKILL.md 272

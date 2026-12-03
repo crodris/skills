@@ -1,6 +1,6 @@
 # Reviewer models
 
-Read by review-loop when `reviewers` is set in `.full-send/config.md` on `origin/<base>`, and by step 2 of `../full-send/SKILL.md` to tell whether the Final review applies.
+Read by review-loop when `reviewers` is set in `.full-send/config.md` on `origin/<base>`, and by step 3 of `../full-send/SKILL.md` to tell whether the Final review applies.
 
 ## The slot
 

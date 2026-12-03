@@ -52,8 +52,8 @@
         "./review-loop",
         "./land"
       ],
-      "description": "Seven agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, file-pr to open the pull request, babysit to run CI, CodeRabbit or Greptile, and review-loop's Standards and Spec subagents on each pass with one batched fix push (in a repository with no CodeRabbit or Greptile, the review runs on local commits before each push, so CI runs once), and land to merge with the repository's merge method, watch the release, and clean up. full-stop runs the same steps and stops at a green pull request. No tracker required.",
-      "version": "4.3.6",
+      "description": "Seven agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, has Gemini Neon simplify the change and keeps it only when verify still passes, file-pr to open the pull request, babysit to run CI, CodeRabbit or Greptile, and review-loop's Standards and Spec subagents on each pass with one batched fix push (in a repository with no CodeRabbit or Greptile, the review runs on local commits before each push, so CI runs once), and land to merge with the repository's merge method, watch the release, and clean up. full-stop runs the same steps and stops at a green pull request. No tracker required.",
+      "version": "4.4.0",
       "author": {
         "name": "crodris"
       },
@@ -112,7 +112,7 @@
         "./council"
       ],
       "description": "Sends one review or feedback request to four models on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": {
         "name": "crodris"
       },
