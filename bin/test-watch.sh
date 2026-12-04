@@ -31,7 +31,8 @@ BASE_B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 CREDIT='`crodris` has reached the 50-credit limit for trial accounts. Upgrade to keep reviewing.'
 failures=0
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+cleanup() { rm -rf "$tmp"; }
+trap cleanup EXIT
 export XDG_STATE_HOME="$tmp/state"
 
 mkdir "$tmp/bin"
@@ -135,14 +136,19 @@ run() {
   FIXTURES=$dir "$WATCH" --deadline "$NO_DEADLINE" "$@" > "$dir/out" 2> "$dir/err" &
   pid=$!
   # The trap kills the sleep too, so a finished case leaves no stray process.
+  # A watchdog killed before it has set that trap runs the EXIT trap it inherited,
+  # which deletes $tmp mid-run, so the script holds none while it forks.
+  # Only the main shell takes it back: a case that calls run in a subshell must not.
+  trap - EXIT
   (
-    trap 'kill "$timer" 2>/dev/null; exit 0' TERM
+    trap 'kill "${timer:-}" 2>/dev/null; exit 0' TERM
     sleep "$CASE_TIMEOUT" &
     timer=$!
     wait "$timer"
     kill "$pid" 2>/dev/null && touch "$dir/timed-out"
   ) &
   watchdog=$!
+  if [ "$BASH_SUBSHELL" = 0 ]; then trap cleanup EXIT; fi
   wait "$pid" || got=$?
   kill "$watchdog" 2>/dev/null || true
   wait "$watchdog" 2>/dev/null || true
