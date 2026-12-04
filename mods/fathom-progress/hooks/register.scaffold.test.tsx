@@ -429,7 +429,7 @@ test('handing off to bare execute via the Skill tool replaces the scaffold run w
 test('a typed bare /execute arms with its ref, and the bare skill signal right after keeps that ref', async ($, on) => {
   engine(on, 120_000)
   on('fs.read', async (_$, e) => {
-    const path = (e as { path: string }).path
+    const path = posixPath(e)
     if (path === '/work/.fathom/tasks/PHA-352.md') {
       return { value: '# PHA-352: Add bare command support\n\n## Tasks\n- [>] 1. Update prompt parser\n' } as never
     }
