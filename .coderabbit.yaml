@@ -2,10 +2,9 @@
 #
 # inheritance keeps the settings made in the CodeRabbit web app; without it,
 # anything this file does not set falls back to CodeRabbit's defaults.
-# Automatic review is off because review-loop's reviewers in .full-send/config.md
-# review every pull request here instead, and babysit's bots.md treats a bot whose
-# config turns automatic review off as absent.
+# Incremental review is off, so the bot reviews each pull request once and not on
+# every push. skills/babysit/bots.md says when full-send asks it to review again.
 inheritance: true
 reviews:
   auto_review:
-    enabled: false
+    auto_incremental_review: false
