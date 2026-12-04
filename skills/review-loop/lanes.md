@@ -16,7 +16,7 @@ A rename counts as both its old and its new path.
   - Cover injection (SQL, shell, template, prompt), auth and authorization bypass, path traversal, SSRF, secret or personal data exposure, eval or unsafe deserialization, XSS, weak crypto or randomness, permissive CORS or headers, and dependency changes.
   - Before reporting a finding, look for the guard, validation, or framework default that already blocks it, and report it only when none does.
   - Report any way to exceed a usage quota or skip a charge, but not denial of service, resource exhaustion, log spoofing, theoretical races, or open redirects.
-  - Code that runs on the server, including TypeScript backend functions such as Convex queries and mutations, needs a server-side auth check on every path that reaches it; a check in client code blocks nothing.
+  - For server code, including TypeScript backend functions such as Convex queries and mutations, a guard counts only when every path an attacker can use to reach that code runs it.
 - Light: every changed file matches `light-paths`, and at least one review bot is present.
   A round of `before-push.md` is never light, since it pushes nothing for a bot to read.
   The review bots are the only full-diff reviewers.
