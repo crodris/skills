@@ -89,7 +89,7 @@ jobs:
           mapfile -t cmds <<< "$shard"
           for cmd in "${cmds[@]}"; do
             echo "::group::$cmd"
-            bash -c "$cmd"
+            bash -c "$cmd" || { rc=$?; echo "::endgroup::"; echo "::error::failed with exit $rc: $cmd"; exit "$rc"; }
             echo "::endgroup::"
           done
 
