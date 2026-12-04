@@ -197,9 +197,15 @@ test('the time on the first row counts up each second while the run goes, and st
   expect(await label($)).toBe('Scaffold · Done, 1 issue made (3m 52s)')
 })
 
+// On Windows the engine resolves a read path against the drive (D:\work\...), so the
+// mocks compare it in the POSIX form the tests write (/work/...).
+function posixPath(e: unknown): string {
+  return (e as { path: string }).path.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/')
+}
+
 function mockChecklists(on: On, files: Record<string, string>) {
   on('fs.read', async (_$, e) => {
-    const path = (e as { path: string }).path
+    const path = posixPath(e)
     const content = files[path]
     if (content !== undefined) return { value: content } as never
     throw new Error(`ENOENT: ${path}`)
@@ -296,7 +302,7 @@ test('editing or writing a Fathom checklist refreshes the band immediately witho
   engine(on, 140_000)
   let checklist = '# PHA-352: Instant refresh\n\n## Tasks\n- [ ] 1. First task\n- [ ] 2. Second task\n'
   on('fs.read', async (_$, e) => {
-    const path = (e as { path: string }).path
+    const path = posixPath(e)
     if (path === '/work/.fathom/tasks/PHA-352.md') return { value: checklist } as never
     if (path === '/work/.fathom/plans/PHA-352.md') return { value: '# PHA-352: Instant refresh\n\n- Ref: PHA-352\n' } as never
     throw new Error(`ENOENT: ${path}`)
