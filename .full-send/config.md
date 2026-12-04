@@ -13,5 +13,4 @@ base: main
 release: none
 post-merge: none
 merge-method: rebase   # asked
-reviewers: spec=opus, final=sol
 ```

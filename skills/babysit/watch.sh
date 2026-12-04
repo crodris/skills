@@ -7,7 +7,10 @@
 #          [--bot <bot>]... [--rerequest <bot>]... [--retry <bot>]...
 #          [--retry-in <seconds, default 0>] [--silent-after <seconds, default 600>]
 #          [--deadline <seconds, default 1800>] [--interval <seconds, default 30>]
+#          [--no-grace]
 #   <bot> is coderabbit or greptile.
+#   --no-grace sets SETTLE_GRACE to 0 for an already-watched SHA while still
+#   enforcing required checks and the no-checks-registered guard.
 #
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
@@ -263,10 +266,11 @@ STILL_PENDING='[
 ] | join("; ")'
 
 usage() {
-  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>]" >&2
+  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace]" >&2
   echo "  --rerequest <bot> implies --bot <bot> and posts its re-request comment once, after a poll finds the pull request open on <head-sha> and the bot not settled" >&2
   echo "  a bot that labels its own findings is re-requested only when it labeled one Critical or Major on the pull request; otherwise it exits 2" >&2
   echo "  --retry <bot> implies --bot <bot> and asks again, once, for a rate-limited review no sooner than --retry-in seconds after the start" >&2
+  echo "  --no-grace skips the late-check settle grace window for a SHA already watched" >&2
   finish usage "$1"
 }
 
@@ -275,6 +279,10 @@ add() { jq -c --arg b "$1" 'if any(.[]; . == $b) then . else . + [$b] end'; }
 pr='' sha='' repo='' deadline=1800 interval=30 retry_in=0 silent_after=600 bots='[]' forced='[]' retry='[]'
 while [ $# -gt 0 ]; do
   case $1 in
+    --no-grace)
+      SETTLE_GRACE=0
+      shift
+      ;;
     --repo | --bot | --rerequest | --retry | --retry-in | --silent-after | --deadline | --interval)
       [ $# -ge 2 ] || usage "$1 needs a value"
       case $1 in

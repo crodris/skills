@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v4.6.0)
+### full-send (v5.0.0)
 
 Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
 Each one ends with a result line that the next one reads.
@@ -50,28 +50,29 @@ Each one ends with a result line that the next one reads.
 | Skill | Does | Runs on its own when you ask to |
 | --- | --- | --- |
 | `full-send` | Settles the mode and the branch, calls the others in order, and reports | full send |
-| `full-stop` | Runs `full-send` in hold mode, stopping at a green pull request for you to merge | full stop |
-| `prove` | Runs the project's own verify gates until clean, then commits when the caller asks it to | prove or verify a change |
-| `file-pr` | Opens or updates the pull request, with its title, body, and secrets check | file a pull request |
-| `babysit` | Runs each pass: CI and the review bots, `review-loop` on the first and last reads (every pass with no table bot), one push, base updates | babysit, watch, or monitor a pull request |
-| `review-loop` | Reviews with Standards and Spec subagents, triages every finding into a ledger, and fixes the blocking ones in one batch | run one review-and-fix pass |
+| `full-stop` | Runs `full-send` in hold mode, disabling auto-merge before any push and stopping at a green pull request for you to merge | full stop |
+| `prove` | Runs the project's own verify gates until clean, checks regression test coverage, and commits when the caller asks it to | prove or verify a change |
+| `file-pr` | Opens or updates the pull request, with its title, body, secrets check, and REST fallback | file a pull request |
+| `babysit` | Watches CI, review bots, and human comments, runs delta review on post-push fixes, and keeps the branch current with its base | babysit, watch, or monitor a pull request |
+| `review-loop` | Reviews with a risk-tiered unified brief (intent, callers, conventions, tests, formal and verify-skill drift, and security), triages findings into a ledger, and fixes blocking issues in one batch | run one review-and-fix pass |
 | `land` | Checks the merge gate, merges with the repository's merge method, watches the release, and cleans up | land a ready pull request |
 
-Before it reviews and pushes the branch, including an open pull request's, `full-send` has Gemini Neon, run through T3 Code's Antigravity provider in a worktree of its own, make the branch's changes as simple, lean, and fast as it can, with a reason for each change, including any change to behavior, tests, or dependencies.
-The branch keeps Neon's commit only when the verify gates pass on it with no fixes, and the review loop then reads the simplified branch.
+Before it reviews and pushes a non-trivial code change (over 40 code lines, outside `light-paths`, and unless `simplify: none` is set), `full-send` has Gemini Neon, run through T3 Code's Antigravity provider in a worktree of its own, run a behavior-preserving simplify pass.
+The branch keeps Neon's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
 Outside T3 Code, or when Neon is unavailable, the pass is skipped.
 
-The `reviewers` line in `.full-send/config.md`, such as `reviewers: spec=fable+opus, final=sol`, sets each reviewer's models, with GPT Sol run through T3 Code.
-`final` adds one review of the whole diff before a push, plus one call that confirms its fixes when it finds a blocking issue, and the Final review section of `skills/review-loop/models.md` says when it applies.
-Each run section lists every reviewer call's usage: Claude tokens, and for Sol the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
-`bots: none` makes `babysit` treat CodeRabbit and Greptile as absent, so `review-loop` reviews before each push in their place.
-With a table bot present, the panel does a first whole-diff read and a last read of every commit since, once a pass commits nothing and has no blocking bot or CI finding, and it reads again after any fix that the last read pushes.
-`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code, or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
+Before pushing, `review-loop` routes the diff by risk tier: Small / light changes run `sol` (medium), Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
+Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).
+Before any Codex dispatch, `review-loop/codex-usage.sh --current` checks for a `90%` 5h or weekly soft cap, and quota or cap hits fall back without duplicating a model (`sol` to `opus`, Standard `astra` to `fable`, High-risk `astra` to `neon` on Antigravity).
+The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=sol@high, high=fable@high+astra@medium`, overrides any tier or effort (legacy `spec`, `security`, and `final` keys still parse).
+When `drive` is set and the diff changes runtime behavior, the drive runs once after `simplify` and review settle right before pushing, and re-runs after a push only if a post-push fix changes runtime behavior.
+With `merge-method: rebase`, `fixup!` commits created before the push are folded before pushing so CI and bots run once.
+Each run section lists every reviewer call's usage: Claude tokens, and for Codex (`sol` or `astra`) the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
+`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code (passing a short intent and proof packet), or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
 
-`full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request.
+`full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request (disabling auto-merge and dequeuing before any push).
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.
-In a repository with no CodeRabbit or Greptile, `review-loop` reviews and fixes local commits until they are clean before each push, so CI runs once per push and no fix push cancels it.
-When a review bot is rate limited, out of credits, or silent, `babysit` goes on without it on a low-risk pull request, and on a high-risk one runs a stand-in review and waits only for a short rate limit.
+`babysit` never auto-resolves human review threads, and when a review bot is rate limited, out of credits, or silent, it goes on without the bot on a low-risk pull request and runs a stand-in review on a high-risk one.
 The skills need a git remote, an authenticated GitHub CLI, and `jq`.
 
 ### fathom-progress (v0.2.6)
@@ -142,7 +143,7 @@ npx skills@latest add crodris/skills -s worktree-setup -g
 }
 ```
 
-### verification-audit (v1.1.3)
+### verification-audit (v1.1.4)
 
 `verification-audit` checks how well a repository proves agent work is correct, layer by layer, then closes each gap.
 It uses the verification skills from [pstack](https://github.com/crodris/pstack-claude) to fix gaps, and only reports them without it.
@@ -166,6 +167,6 @@ Ryan Uesato built the `fathom-progress` mod in `mods/fathom-progress/`.
 Some rules are adapted from Matt Pocock's mattpocock/skills and obra/superpowers (MIT), including the merge-danger line, the summary visuals, and the before-and-after evidence in `file-pr`'s pull request body (from the `pr` skill, which credits Dex Horthy's `show-me`), execute's frontier fan-out (from `implement-spec`), and the "Call the Skill tool" wording for loading another skill.
 The hold mode, CI, and pull request title and body rules, now in `babysit` and `file-pr`, come from Theo Browne's (t3dotgg) babysit-pr and file-pr skills.
 The full-send family's split into small skills, `review-loop`'s finding ledger, round budget, nit relabel rule, and diff-size check, `babysit`'s auto-merge and merge-queue release, `file-pr`'s secrets check, `land`'s proof-coverage gate item, and `full-send`'s list of decisions made on the user's behalf are adapted from Theo Browne's tstack (MIT), and so are the `full-send` and `full-stop` names and the `council` skill.
-The Security subagent's brief in `review-loop/lanes.md` is adapted from Anthropic's [claude-code-security-review](https://github.com/anthropics/claude-code-security-review) (MIT).
+The High-risk security brief in `review-loop/lanes.md` is adapted from Anthropic's [claude-code-security-review](https://github.com/anthropics/claude-code-security-review) (MIT).
 `html-comms` is adapted from Theo Browne's html-communication, with its chart heuristic from [ruesato/agent-skill-floreo](https://github.com/ruesato/agent-skill-floreo) (MIT).
 The `rewrite` skill's floor rows for arguing with no one, re-explained context, dramatic closers, and the document-describing half of meta commentary, and rewrite mode's no-new-facts rule, are adapted from Siqi Chen's (blader) humanizer (MIT).

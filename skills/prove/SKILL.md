@@ -1,7 +1,7 @@
 ---
 name: prove
 description: Runs the repository's own verify gates on the working tree until they pass, commits when the caller asks it to, and prints a one-line proof. Use when the user asks to verify or prove a change before pushing it.
-version: 4.6.0
+version: 5.0.0
 ---
 
 # Prove
@@ -50,6 +50,7 @@ Before the first round, save the output of `git diff` and of `git diff --cached`
    Otherwise run the next round on the updated tree.
 4. After five rounds, return `FAIL` with what still fails and what was fixed, and commit nothing.
 
+After the verify loop passes, when the change fixes a bug or adds runtime behavior in a repository with a test suite, confirm a focused test covers the change (or note why none applies for the caller's run section).
 When `drive` is set and the caller did not ask to skip it, read `drive.md` in this skill's directory, and run the drive where it says.
 
 ## Commit

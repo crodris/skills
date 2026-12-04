@@ -1,6 +1,6 @@
 # Working in this repository
 
-These rules cover changes to the skills here, and full-send's Standards reviewer checks pull requests against them.
+These rules cover changes to the skills here, and full-send's review-loop checks pull requests against them.
 The verify pipeline in `.full-send/config.md` enforces the mechanical rules: no em or en dashes, skill frontmatter that parses, versions in step, a word budget for every skill file, and a clean SkillSpector scan.
 
 ## Skill prose

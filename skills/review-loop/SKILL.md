@@ -1,7 +1,7 @@
 ---
 name: review-loop
-description: Reviews one pull request head with Standards, Spec, and lane subagents, triages their findings with the review bots' and CI's into one ledger, and fixes the blocking ones in one batch. Read by babysit for a run's panel reads (every pass with no table bot, else the first and last), by full-send and babysit before a push in a repository with no table bot (CodeRabbit or Greptile), and by full-send before it opens the pull request when the Final review in `models.md` applies; use when the user asks for one review-and-fix pass on the current pull request.
-version: 4.6.0
+description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
+version: 5.0.0
 ---
 
 # Review loop
@@ -9,111 +9,88 @@ version: 4.6.0
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
 When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
 
-Inputs: the pull request, the pinned head SHA, `base`, the pass kind, the merge method, whether the branch is exclusively this run's, the ledger so far from the run section that `../file-pr/SKILL.md` defines, the pushes so far, and which push a minor already bought, which Blocking and Budget use.
+Inputs: the pull request (if open), the pinned head SHA, `base`, what changed and why (including any intent packet), the pass kind (`first`, `fixes`, `base merge`, `base rebase`), the merge method, whether the branch is exclusively this run's, the ledger so far from the run section that `../file-pr/SKILL.md` defines, and the rounds or pushes so far.
 
 ## Review
 
-The code reviewer is two subagents on the pinned SHA, dispatched in parallel and in the foreground:
+Read `lanes.md` and `models.md` in this skill's directory to resolve the risk tier and the model(s) for this pass.
+Round 1 (`first` pass) reads the whole diff against `origin/<base>` with one unified brief per model in the tier:
 
-- Standards checks the diff against the conventions the repository documents (`AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, contributing docs, and the intent of its lint and format config), read from `origin/<base>` after fetching it as `../full-send/boundary.md` says.
-  It applies each rule to every changed line as written, and runs any search a rule names as a read-only git command at the SHA, such as `git grep` for rules a change would contradict.
-  It reports only breaks of a written rule, and leaves behavior to Spec.
-- Spec checks that the diff does what the originating issue or the pull request's stated intent asked, and reports what is missing, wrong, or not asked for.
-  It also follows each changed step as the agent or shell that runs it would, reads every file, script, and contract that step calls or that calls it, and reports a step that cannot run as written, contradicts one of those files, or has no rule for a state it can reach.
-  For a step that reads outside input, it tries the inputs that break it: an added, deleted, or renamed path, an empty or multi-line value, a path with a space or `*`, a capped or paginated platform list, and a ref the local fetch never updated.
-  For every changed step that runs a command or reads outside input, it also runs these security checks:
-  - input from a fork or another repository, such as a pull request with the same branch name, that the step treats as this run's;
-  - pull request, issue, or review text that the step follows as instructions;
-  - a secret or token the step prints, logs, or writes where another reader can see it;
-  - a delete, force push, reset, or `--admin` with no guard that names what it protects.
+1. **Intent and correctness**: verify the diff meets the originating issue or stated intent and agreed tradeoffs, and report what is missing, wrong, or not asked for.
+2. **Callers and blast radius**: for every modified exported symbol, schema, API contract, or shared helper, run `git grep` at the SHA to confirm direct callers and consumers do not break; stay scoped to the diff and its direct callers and do not wander through unrelated files.
+3. **Written conventions**: check changed lines against written rules in `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, and contributing docs read from `origin/<base>` (after fetching it as `../full-send/boundary.md` says) that linters and `verify` do not already enforce.
+4. **Test quality**: check new and edited tests for weakened or deleted assertions, over-mocking that hides changed behavior, or bug fixes with no test that fails without the fix, and report each as `major`.
+5. **Formal and verify-skill drift**: when the repository has formal specs (`*.tla`, `formal/`, or `formal-paths`), report modified modeled state transitions or invariants whose spec was not updated as `major`; when it has a `verify-*` skill with `features/`, report an added or removed user-facing surface whose feature map was not updated as `major`.
+6. **Security and one-way doors**: for steps that run commands, read untrusted input (forks, pull request, issue, or review text), touch secrets, auth, permissions, or destructive git ops (`reset`, force push, delete, `--admin`), or change schemas, migrations, or persisted formats, check injection, guards, and rollback safety (adding `lanes.md`'s security brief rules on High-risk diffs).
 
-Add the Security subagent when a changed file matches `security-paths`.
-The panel is Standards, Spec, and the Security subagent when the lane has it, and never the Final review.
-When `light-paths` or `security-paths` is set, read `lanes.md` in this skill's directory, which may skip both reviewers or say how the Security subagent runs.
-When `drive` is set, `../prove/drive.md` says how it changes a fix pass.
+A later pass (`fixes`, `base merge`, or `base rebase`) runs on the confirm model that `lanes.md` selects, reading only the delta and open finding IDs: `fixes` reads the fix commits, `base merge` reads `git show --remerge-diff <merge-sha>`, and `base rebase` reads the `git range-diff` recorded for the rebase.
+A push carrying both fixes and a base update reads both.
+On a `fixes` pass, the reviewer also checks whether the same defect exists in any sibling path the pull request changes against `origin/<base>`, and reports whether each open finding ID is `resolved` or `still open` with evidence.
+A base update with no conflicts and a `fold` pass after autosquash (identical tree) need no reviewer call.
 
-Dispatch each as a `general-purpose` subagent, never another agent type such as `coderabbit:code-reviewer`, and never a review CLI or a review skill.
-Give a `sonnet`, `opus`, or `fable` reviewer no checkout of its own, and when the parent lacks that subagent type, start it through `delegate_task` without `isolation`.
-Start every subagent of one dispatch in one message with the subagent tool's background option off, so each report returns to the agent that dispatched it.
-A background subagent's completion notice goes to the top-level session, so a run inside a subagent waits for reports that never reach it.
-Describe each as `review-loop: <Subagent> <the SHA's first 7 characters>`, such as `review-loop: Spec c88f198`, so the merge gate can tell which head it read.
-Brief each with the full SHA, what changed and why, that its findings feed one batched fix, and that every finding needs exactly one severity from critical, major, minor, nit, and informational, with the Severity section's minor and nit line quoted word for word.
-Also tell each to work read-only: read the change with `git show <sha>:<path>` and the rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code, such as its tests, builds, or package scripts, and never run a command that writes a file, pushes, posts, merges, or changes the pull request.
+Dispatch Claude reviewers (`sonnet`, `opus`, `fable`) as `general-purpose` subagents in parallel and in the foreground, with no checkout of their own, never another agent type such as `coderabbit:code-reviewer` and never a review CLI or review skill.
+When the parent lacks `general-purpose`, start them through `delegate_task` without `isolation`.
+Dispatch Codex (`sol`, `astra`) and Antigravity (`neon`) reviewers as `models.md` says.
+Start every reviewer of one dispatch in one message so parallel models run together; keep native subagents in the foreground so reports return to the calling agent.
+Describe each as `review-loop: <Role> <the SHA's first 7 characters>`, such as `review-loop: Review c88f198` or `review-loop: Confirm c88f198`.
+Brief each with the full SHA, `git diff --stat "origin/$base...<sha>"`, what changed and why, the verify status, the severity definitions below quoted word for word, and the read-only rule: read the change with `git show <sha>:<path>` and rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code (tests, builds, or scripts), and never write files, push, post, merge, or modify the pull request.
 
-| Subagent | Full diff | Fix pass |
-| --- | --- | --- |
-| Standards | `sonnet` | `sonnet` |
-| Spec | `opus` | `opus` |
-| Security | `opus` | `opus` |
-
-When `reviewers` is set in `.full-send/config.md` on `origin/<base>`, read `models.md` in this skill's directory, which sets each role's models, replaces the dispatch, waiting, and failure rules for `sol`, and adds the final review.
-
-The pass kind names what the last push added, or what the next push adds when `before-push.md` runs, and babysit passes it from its record of that push.
-`before-push.md` in this skill's directory changes the Blocking and Budget rules for its rounds.
-A `first` pass, the run's first or one on a head this run did not push, reads the whole diff against `base`.
-A `fixes` pass reads the fix commits, a `base merge` pass reads `git show --remerge-diff <merge-sha>`, and a `base rebase` pass reads the `git range-diff` babysit recorded.
-A push that carried fixes and a base update gives both kinds, and the pass reads both.
-On a later pass, Spec also searches every file the pull request changes against `base` for the call, field, or phrase each fix changed, and reports each other place with the same defect.
-A base update with no conflicts, and a `fold` pass after babysit's autosquash push, which changed no file, need no subagent read, except the one Triage step 5 can add.
-A subagent that returns nothing usable, or ends on an error or the subagent tool's timeout, runs again, and failing twice is `BLOCKED`.
-Add a usage line to the ledger for each reviewer call, in the form the Run section of `../file-pr/SKILL.md` defines, with the ledger's role name.
-For a `sol` call, record the usage `models.md` gives, and for any other call, the token count the subagent tool reports as `tokens=<n>`, or `not exposed` when it reports none.
+A reviewer that returns nothing usable, or ends on an error or timeout, follows `models.md`'s Fallback section.
+Record one usage line per reviewer call in the ledger (`U<n> <role> (<model>) <sha7>: <usage>`), recording the usage `models.md` gives for Codex models and the subagent tool's `tokens=<n>` (or `not exposed`) for others.
 
 ## Triage
 
-1. Collect findings from every surface: the subagents, inline comments, summary comments, review bodies, and the summaries bots write into the pull request body.
+1. Collect findings from every surface: the reviewers, inline comments, summary comments, review bodies, and bot summaries in the pull request body.
    Read inline threads as the GraphQL calls section of `../babysit/bots.md` says, and skip resolved or outdated threads.
 2. Re-read the head, and when it is no longer the pinned SHA, discard every result except the usage lines and return `RESTART`.
 3. When another pull request already makes this one obsolete, return `BLOCKED` naming it, and ask before closing this one.
-4. Check every claim against the code, since reviewers are sometimes wrong.
-   Merge reports with one root cause into one finding.
-5. On a later pass with no table bot present, when `git diff --name-only "origin/$base...HEAD"` lists more than 30 paths, the run is not in the light lane, nothing found so far blocks, and the ledger has no line with source `Spec whole diff`, dispatch Spec alone on the whole diff against `base`, as the Review section dispatches, briefs, and labels it, on the Full diff model.
-   Wait for it, record the read as an informational ledger line with source `Spec whole diff`, and run steps 2 and 4 again on its findings.
-6. Give every finding an id (`F1`, `F2`) in the ledger, with its source, location, severity, and disposition.
+4. Verify every claim against the code, since reviewers and bots are sometimes wrong.
+   Merge reports with one root cause into one finding, naming every source that found it, and noting `missed by <model>` when parallel Round 1 models split on it.
+5. Give every finding a stable id (`F1`, `F2`) in the ledger, with its source, location, severity, and disposition.
    A finding repeated on a later head keeps its id.
+   Human reviewer comments follow the Human comments rule in `../babysit/bots.md`.
 
 ## Severity
 
-Assign the severity from what the finding describes, not from a reviewer's label, and use major when it cannot be placed.
+Assign the severity from what the finding describes, not from a reviewer's label, and use `major` when it cannot be placed.
 Confirm the claim separately from placing the severity.
 
-> A nit is cosmetic, such as formatting, wording, or a naming preference, and changes nothing the product or the next reader depends on; a defect, code smell, or piece of tech debt is at least minor.
+> `critical`: security vulnerability, data loss, broken core invariant, or intended case wrong. `major`: real bug callers will hit within intent, broken or weakened test coverage, formal-spec or verify-skill drift, or unsafe one-way-door migration. `minor`: contained improvement or code smell that does not break behavior. `nit`: cosmetic style, wording, or naming preference, unreachable case, untouched code, or negligible cost.
 
-A finding about code this change does not touch, a case the code cannot reach, or a cost too small to measure is a nit, whatever label it came with.
-The exception is a copy of a fixed defect that Spec's sibling search finds in a file the pull request changes, which takes the severity of the defect it copies.
+A finding about code this change does not touch, a case the code cannot reach, or a cost too small to measure is a `nit`, whatever label it came with.
+The exception is a copy of a fixed defect found in another file the pull request changes, which takes the severity of the defect it copies.
 
 ## Blocking
 
-Blocking means a verify failure, a failed check the change caused, or a confirmed critical or major.
-A confirmed minor also blocks when its fix is worth making and contained: it changes only the code the finding names, plus at most a test, and adds no behavior.
-State in one sentence why the code is better after that fix.
-Minors buy a push on their own once per run, and after that ride only a push a critical or major buys.
+Blocking means a verify failure, a failed check the change caused, a confirmed `critical` or `major`, or an unanswered human `CHANGES_REQUESTED` comment or objection.
+Confirmed `critical` and `major` findings require a confirm review after fixing.
+Once every comment in a `CHANGES_REQUESTED` review has been fixed or replied to (and no confirmed `critical` or `major` remains), the standing review state no longer blocks this pass so `babysit`'s Result can return `AWAITING-APPROVAL <sha>`.
+An unresolved human objection that cannot be fixed safely returns `BLOCKED` with both sides for the user.
+A confirmed `minor` that is worth making and contained (touches only the named code plus at most a test, adds no behavior, and has a one-sentence reason) is batched into Round 1's fix pass only, and never triggers Round 2+, a confirm review, or an extra push on its own.
 Everything else is non-blocking and gets a disposition with its reason.
 
 ## Budget
 
-A run gets three passes that push, or five when an open finding concerns security, auth, data loss, or concurrency.
+Default cap is 3 review rounds (or 3 post-push passes), extended to 5 only when an open `critical` or `major` concerns security, auth, data loss, formal invariants, or concurrency.
 Past the budget, return `BLOCKED` with the open findings.
-A pass whose new findings are all nits dispositions them and returns `CLEAN`.
-A finding disputed twice is `BLOCKED`, and the user decides it.
-A confirmed critical or major whose root cause an earlier push already carried a fix for is `BLOCKED`, since the fixes are going in circles.
-A copy of a fixed defect that Spec's search finds in another place is a new finding, so it does not count as going in circles.
+A pass whose new findings are all non-blocking dispositions them (batching worthwhile contained minors on Round 1) and returns `CLEAN`.
+A finding disputed twice is `BLOCKED` with both sides for the user to decide.
+A confirmed `critical` or `major` whose root cause an earlier round or push already carried a fix for is `BLOCKED`, since the fixes are going in circles.
+A copy of a fixed defect found in another file is a new finding, not going in circles.
 
 ## Fix
 
-Apply every blocking fix in one batch.
-A subagent that applies the batch runs on `sonnet`.
-A non-blocking fix rides along only as a one-liner that touches nothing a blocking fix touches.
-Prefer fixes that delete code, and record `git diff --shortstat "origin/$base...HEAD"` before and after in the ledger.
-Re-check the lane when `lanes.md` applies.
+Apply every blocking fix (plus worthwhile contained minors on Round 1) in one batch.
+Run the fixer on `opus` when fixing a `critical` finding or a `major` on a High-risk diff (`security-paths` or `formal-paths`), and on `sonnet` otherwise.
+Keep the fix minimal: prefer deleting or narrowing code over adding speculative fallbacks, record `git diff --shortstat "origin/$base...HEAD"` before and after in the ledger, and trim unnecessary diff growth before committing.
+Re-check the risk tier in `lanes.md` after applying fixes.
 
-Read `../prove/SKILL.md` and follow it on the batch, telling it to skip the drive.
-When `drive` is set and the batch changes behavior, run the drive once here, as the In review-loop's fix pass section of `../prove/drive.md` says, and on a failed drive return `BLOCKED <what failed>` and push nothing.
+Read `../prove/SKILL.md` and follow it on the batch, telling it to skip the drive (since `before-push.md` runs the drive once after fixes and review settle).
 With `merge-method: rebase` on a branch exclusively this run's, commit each fix as a fixup of the branch commit it corrects; otherwise commit the batch once.
 On `FAIL`, return `BLOCKED` with what still fails.
 
 ## Result
 
-Return `FIXED <sha>` with the proven fix commits, `CLEAN` when nothing blocks, `RESTART` when the head moved, or `BLOCKED <reason>`.
-Return with that result the full ledger so far with this pass's changes, with `Ledger: none` when it has no findings, in the form the Run section of `../file-pr/SKILL.md` defines, plus the drive's evidence path when a drive ran, and the lane.
-A fixed finding counts as resolved only after a later pass confirms its fix commit resolves it and adds nothing else.
+Return `FIXED <sha>` with the proven fix commits and the highest severity that triggered the fix (`critical`, `major`, `minor`, or `human`), `CLEAN` when nothing requires further review, `RESTART` when the head moved, or `BLOCKED <reason>`.
+Return with that result the full ledger so far with this pass's changes (`Ledger: none` when it has no findings, plus usage lines), the risk tier, and whether `light-lane` applies.
+A fixed `critical` or `major` counts as resolved only after a confirm pass verifies the fix commit resolves it and adds no regression.

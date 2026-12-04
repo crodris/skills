@@ -20,10 +20,15 @@ event() {
       '{type: "event_msg", payload: {type: "token_count", info: {total_token_usage: {total_tokens: $t}}, rate_limits: {primary: {used_percent: $p, window_minutes: $pm}, secondary: {used_percent: $s, window_minutes: $sm}}}}'
   fi
 }
+# ts_event <iso-ts> <total> <p> <pm> <s> <sm>
+ts_event() {
+  jq -nc --arg ts "$1" --argjson t "$2" --argjson p "$3" --argjson pm "$4" --argjson s "$5" --argjson sm "$6" \
+    '{timestamp: $ts, type: "event_msg", payload: {type: "token_count", info: {total_token_usage: {total_tokens: $t}}, rate_limits: {primary: {used_percent: $p, window_minutes: $pm}, secondary: {used_percent: $s, window_minutes: $sm}}}}'
+}
 put() { mkdir -p "$(dirname "$1")"; cat >"$1"; }
 run() {
   set +e
-  out=$(CODEX_HOME="$home" bash "$USAGE" "$@" 2>&1)
+  out=$(CODEX_HOME="$home" CODEX_NOW="${NOW:-}" bash "$USAGE" "$@" 2>&1)
   got=$?
   set -e
 }
@@ -32,8 +37,18 @@ expect() {
     echo "FAIL: $1 (exit $got, want $2; output '$out', want '$3')"; failures=$((failures + 1)); fi
 }
 
+# 2026-11-25T18:30:00Z
+NOW=$(jq -rn '"2026-11-25T18:30:00Z" | fromdateiso8601')
+
+run --current
+expect "missing session directories with --current" 1 "codex-usage.sh: no Codex session log found"
+
 run /wt/sol
 expect "missing session directories" 1 "codex-usage.sh: no Codex session log for that worktree"
+
+{ meta /wt/empty-only; event 7; } | put "$home/sessions/2026/11/25/rollout-2026-11-25T09-00-00-z.jsonl"
+run --current
+expect "--current fails when logs exist without rate limits" 1 "codex-usage.sh: no usable active rate_limits in Codex session logs"
 
 { meta /wt/sol; event 100 5.5 300 1.5 10080; echo 'not json'; event 158458 20.5 300 14.5 10080; } |
   put "$home/archived_sessions/rollout-2026-11-25T10-00-00-a.jsonl"
@@ -77,8 +92,29 @@ meta /wt/empty | put "$home/archived_sessions/rollout-2026-11-25T17-00-00-h.json
 run /wt/empty
 expect "a log with no token_count" 1 "codex-usage.sh: no usable token_count in the matched log"
 
+run --current
+expect "--current skips newer logs without rate limits and reads the newest active limits" 0 "5h=4.5% week=3.5%"
+
+# Older started session has a newer event timestamp than a newer started session.
+{ meta /wt/older-active; ts_event "2026-11-25T18:20:00.000Z" 600 92.0 300 50.0 10080; } |
+  put "$home/sessions/2026/11/25/rollout-2026-11-25T17-30-00-k.jsonl"
+{ meta /wt/newer-started; ts_event "2026-11-25T18:10:00.000Z" 500 88.0 300 49.0 10080; } |
+  put "$home/sessions/2026/11/25/rollout-2026-11-25T18-00-00-j.jsonl"
+run --current
+expect "--current picks newest event timestamp over session start order" 0 "5h=92.0% week=50.0%"
+
+# Six hours later, the 5h=92% window has expired while the weekly window is still active.
+NOW=$(jq -rn '"2026-11-26T00:30:00Z" | fromdateiso8601')
+run --current
+expect "--current drops expired 5h window while keeping active weekly window" 0 "week=50.0%"
+
+# Eight days later, both 5h and week windows have expired.
+NOW=$(jq -rn '"2026-12-04T00:00:00Z" | fromdateiso8601')
+run --current
+expect "--current drops fully expired logs so cap cannot deadlock" 1 "codex-usage.sh: no usable active rate_limits in Codex session logs"
+
 run
-expect "no argument" 2 "usage: codex-usage.sh <worktree-path>"
+expect "no argument" 2 "usage: codex-usage.sh <worktree-path> | --current"
 
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }
 echo "codex-usage.sh: all cases pass"
