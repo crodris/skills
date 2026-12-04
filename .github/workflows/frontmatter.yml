@@ -28,10 +28,16 @@ jobs:
       - name: Check versions are in sync
         run: bin/sync-versions.sh && git diff --exit-code
 
+  # Git Bash starts processes slowly, so the verify line takes about 12 minutes on one
+  # runner. Each shard runs every fourth command of it, from its own starting point.
   windows:
-    name: Verify on Windows
+    name: Verify on Windows (shard ${{ matrix.shard }} of 4)
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         shell: bash
@@ -73,11 +79,19 @@ jobs:
 
       # verify-each.sh prints the command it would run for the checked-out
       # commit. A config with no verify command gets the last argument, `false`.
-      - name: Run the verify line from .full-send/config.md
+      # verify-shard.sh picks this shard's commands, and each runs in its own log group.
+      - name: Run this shard of the verify line from .full-send/config.md
         run: |
           verify=$(bash skills/prove/verify-each.sh --print . HEAD false | tail -n 1 | cut -f 2-)
           echo "$verify"
-          bash -c "$verify"
+          mapfile -t cmds < <(printf '%s\n' "$verify" | bash bin/verify-shard.sh $(( ${{ matrix.shard }} - 1 )) 4)
+          # A failed verify-shard.sh leaves no commands, which would pass without a check.
+          [ "${#cmds[@]}" -gt 0 ] || { echo "shard ${{ matrix.shard }} has no commands"; exit 1; }
+          for cmd in "${cmds[@]}"; do
+            echo "::group::$cmd"
+            bash -c "$cmd"
+            echo "::endgroup::"
+          done
 
       - name: Check the verify line changed no file
         run: git diff --exit-code
