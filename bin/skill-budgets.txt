@@ -34,7 +34,7 @@ skills/land/SKILL.md 1209
 skills/prove/drive.md 330
 skills/prove/SKILL.md 854
 skills/review-loop/before-push.md 413
-skills/review-loop/lanes.md 487
+skills/review-loop/lanes.md 500
 skills/review-loop/models.md 1245
 skills/review-loop/SKILL.md 1912
 skills/review/SKILL.md 2110
