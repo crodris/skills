@@ -37,7 +37,7 @@ Grade the pull request from what this run already knows:
 
 | Risk | When | Action |
 | --- | --- | --- |
-| Low | The merge-danger line says two-way door, no changed file matches `security-paths`, and review confirmed no critical or major | Go on without the bot, and record the skipped review in the run section. |
+| Low | The merge-danger line says two-way door, no changed file matches `security-paths` or `formal-paths`, and review confirmed no critical or major | Go on without the bot, and record the skipped review in the run section. |
 | High | Anything else | Run pstack's `blast-radius` skill on the diff as a stand-in reviewer, or without pstack a `general-purpose` subagent briefed to find what the change breaks outside its diff. Give either one the read-only line in the Review section of `../review-loop/SKILL.md`, dispatch it in the foreground as that section says, tell it to start any subagent of its own in the foreground, skip any `blast-radius` step that writes files or runs code, and triage its findings. Then, for a rate limit whose notice or latest bot comment names a wait of about 30 minutes or less, rerun watch.sh with `--retry <bot> --retry-in <that wait in seconds>` and a `--deadline` past that wait plus the bot's usual review time. Any other case is `BLOCKED`, and the user decides. |
 
 On a deadline rerun of the same pass, keep `--retry <bot>` with a `--retry-in` longer than that rerun's `--deadline`, so watch.sh keeps waiting on the bot without posting another re-request.
@@ -64,9 +64,15 @@ When it returns `FAIL`, post nothing, record the finding's disposition in the ru
 Post it with `gh api --method POST "repos/<owner/name>/pulls/<n>/comments/<databaseId>/replies" -F body=@<file>`, then delete the file.
 `<databaseId>` is the first comment's id from the thread query in the GraphQL calls section.
 A non-blocking bot finding gets its disposition and reason in a reply, then its thread resolved as the GraphQL calls section says.
-A blocking one gets a reply naming the fix commit once a later pass confirms the fix, then its thread resolved as the GraphQL calls section says.
+A blocking bot finding gets a reply naming the fix commit once a later pass confirms the fix, then its thread resolved as the GraphQL calls section says.
 A finding with no thread, such as one from a summary in the description, goes in the run section instead.
 Update the run section through the Reuse an open one section of `../file-pr/SKILL.md`.
+
+### Human comments
+
+Identify a thread as a bot thread when its first comment has `author.__typename == "Bot"` or its `author.login` matches a login in the bot table; every other thread is human.
+Reply to human comments with the same label line, naming the fix commit or giving a clear explanation, and never resolve a human reviewer's thread; let the human resolve it.
+Never dismiss a human reviewer's behavioral or design objection or `CHANGES_REQUESTED` review as a nit; treat an unresolved human objection as blocking or return `AWAITING-APPROVAL` for the user.
 
 ## GraphQL calls
 
@@ -79,7 +85,7 @@ The pull request node id is that `id` field.
 
 Dequeue with the pull request node id, not `mergeQueueEntry.id`, with `gh api graphql -f id='<pull request node id>' -f query='mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}'`.
 
-Read inline threads with `gh api graphql -f owner='<owner>' -f name='<name>' -F number=<n> -f query='query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line comments(first:100){nodes{databaseId author{login} body}}}}}}}'`.
+Read inline threads with `gh api graphql -f owner='<owner>' -f name='<name>' -F number=<n> -f query='query($owner:String!,$name:String!,$number:Int!,$after:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line comments(first:100){nodes{databaseId author{__typename login} body}}}}}}}'`.
 Each thread's node id is `nodes[].id`.
 Repeat that call with `-f after='<endCursor>'` while `hasNextPage` is true, and omit `-f after` on the first call.
 

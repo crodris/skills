@@ -987,4 +987,24 @@ SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
 PATH="$tmp/crlf:$PATH" run 7 $SHA --repo o/r --interval 0 --deadline 5
 expect_exit "a CRLF jq still reads every workflow file of the base" 0
 
+case_dir
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+WATCH_GRACE=60 run 7 $SHA --repo o/r --interval 0 --deadline 1 --no-grace
+expect_exit "--no-grace settles on the first poll despite WATCH_GRACE" 0
+expect_count "--no-grace polls once" gh.log "api graphql" 1
+
+case_dir
+echo '[{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "build"}, {"context": "e2e"}]}}]' > "$dir/rules.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+WATCH_GRACE=60 run 7 $SHA --repo o/r --interval 0 --deadline 1 --no-grace
+expect_exit "--no-grace still waits for missing required checks" 4
+expect_in "--no-grace names the missing required check" out "required checks not reported: e2e"
+
+case_dir
+workflow ci.yml 'on: pull_request'
+SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
+WATCH_GRACE=60 run 7 $SHA --repo o/r --interval 0 --deadline 1 --no-grace
+expect_exit "--no-grace still waits when pull request CI has no checks registered" 4
+expect_in "--no-grace prints no checks registered" out "no checks registered"
+
 [ "$failures" = 0 ]

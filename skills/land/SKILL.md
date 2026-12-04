@@ -1,7 +1,7 @@
 ---
 name: land
 description: Merges a pull request that babysit reported ready, after a merge gate, with the repository's merge method, then watches the release run and cleans up what the full-send run created. Read by full-send in merge mode; use when the user asks to land a ready pull request.
-version: 4.6.0
+version: 5.0.0
 ---
 
 # Land
@@ -9,7 +9,7 @@ version: 4.6.0
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
 When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
 
-Inputs: the pull request, the SHA babysit returned with `READY`, the branch, `base`, and the worktree full-send created, if any.
+Inputs: the pull request, the SHA babysit returned with `READY`, the branch, `base`, whether `babysit` already watched that SHA in this run, and the worktree full-send created, if any.
 
 ## Merge method
 
@@ -28,7 +28,7 @@ Otherwise full-send asks in its one round of questions, with one option per allo
 When `gh pr view <n> --json state --jq .state` prints `MERGED`, skip this gate and the merge, record the merge commit as the Merge section says, run every later command in the foreground as it says, and go on to Release.
 Merge only when every item holds, and return `BLOCKED <item>` on the first that fails.
 
-1. Run `bash <this skill's directory>/../babysit/watch.sh <n> <sha> --repo <owner/name>` with no `--bot`, in the background, or in the foreground with a `--deadline` above 120 seconds and below the tool's timeout, as Each pass step 2 of `../babysit/SKILL.md` says.
+1. Run `bash <this skill's directory>/../babysit/watch.sh <n> <sha> --repo <owner/name>` with no `--bot`, adding `--no-grace` when `babysit` already watched `<sha>` in this run, in the background, or in the foreground with a `--deadline` above 120 seconds (or 30 seconds with `--no-grace`) and below the tool's timeout, as Each pass step 2 of `../babysit/SKILL.md` says.
    On exit 4, run it again, up to 3 times, then `BLOCKED`.
    It passes this gate only on exit 0.
 2. The pull request is open, targets `base`, and its head is still `<sha>`.
@@ -41,7 +41,7 @@ Merge only when every item holds, and return `BLOCKED <item>` on the first that 
    A run section with neither finding lines nor `Ledger: none` fails this item, whatever usage lines it holds.
 6. On a direct land request with no `PASS` line in the run section, return `BLOCKED proof` and say to run `full-send` on the pull request first, since `full-send` records the `PASS` line.
 7. The proof covers the diff.
-   Every file that `gh api --paginate "repos/<owner/name>/pulls/<n>/files" --jq '.[].filename'` lists was exercised by verify or the drive, or changes no behavior.
+   Every file that `gh api --paginate "repos/<owner/name>/pulls/<n>/files" --jq '.[].filename'` lists was exercised by verify, formal checks, or the drive, or changes no behavior.
    Name a behavior-changing file that nothing exercised, and return `BLOCKED proof coverage`.
 8. With `rebase`, no subject that `gh pr view <n> --json commits --jq '.commits[].messageHeadline'` prints starts with `fixup!` or `squash!`.
 
@@ -49,7 +49,7 @@ Merge only when every item holds, and return `BLOCKED <item>` on the first that 
 
 Run `gh pr merge <n> --<merge-method> --match-head-commit <sha>`, and leave the branch to cleanup.sh, which deletes it only at the merged head.
 On a nonzero exit from `gh pr merge`, read `gh pr view <n> --json state,mergeCommit` first, and return `BLOCKED` with its stderr only when the state is not `MERGED`.
-When the lane is light, add the comment `../review-loop/lanes.md` names to the command, and the lane is the one the run section records.
+When the run section records `light-lane: true`, add `# review-gate: light lane` to the merge command, and never add it for a Small / light code diff outside `light-paths`.
 With `squash`, keep the subject identical to the pull request title, since release tooling may parse it.
 When `gh pr merge` leaves the pull request open, the merge wait starts.
 During the wait, poll `gh pr view <n> --json state --jq .state` every 30 seconds for up to 30 minutes, in commands of at most 10 minutes each.

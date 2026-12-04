@@ -1,7 +1,7 @@
 ---
 name: file-pr
 description: Opens or updates the pull request for a pushed branch, with the title, body, and secrets check that full-send and execute share. Use when the user asks to open, file, or create a pull request for the current branch.
-version: 4.6.0
+version: 5.0.0
 ---
 
 # File a pull request
@@ -17,8 +17,8 @@ When the caller supplies that title and body, as `../execute/forges/github.md` d
 
 The run section is the part of the body a full-send run owns, between `<!-- run:start -->` and `<!-- run:end -->`.
 It holds the summary and the evidence.
-It holds the lane, the bots present, the pass and push counts, and the rounds of each review before a push.
-It holds the `PASS` line and the record of which push a minor bought.
+It holds the risk tier, `light-lane: true` when `../review-loop/lanes.md` marks a `light-paths` change with a bot present, the bots present, the pass and push counts, and the rounds of each review before a push.
+It holds the `PASS` line, the `SIMPLIFY` line, and any drive evidence path.
 It holds each skipped review.
 It holds the ledger, with one line per finding in the form `F<n> <severity> <source> <location>: <claim>. <disposition>`.
 A run with no findings records the line `Ledger: none` in place of finding lines, and keeps its usage lines.
@@ -34,6 +34,7 @@ Remove each one, and return `FAIL <reason>` when removing it would lose what the
 
 Without a working `gh`, skip this section and the Open it section, and go to the `HANDOFF` rule at the end of the file.
 With a working `gh`, run `gh pr list --head <branch> --base <base> --state open --json number,url,isCrossRepository`.
+When `gh pr list` fails because the GraphQL rate limit is used up, fall back to REST with `gh api "repos/<owner/name>/pulls?state=open&head=<owner>:<branch>&base=<base>" --jq '[.[] | select(.head.repo.full_name == "<owner/name>") | {number, url: .html_url}]'`, and use REST (`gh api "repos/<owner/name>/pulls/<n>" --jq .body` and `--method PATCH -F "body=@$file"`) to read and update its body.
 Ignore a result whose `isCrossRepository` is `true`, since a fork's pull request can share the branch name.
 When it finds one, never open a second.
 Read the body with `gh pr view <n> --json body --jq .body`.
@@ -70,7 +71,8 @@ Name the outcome for the user, not the mechanism:
 Write the body to a temporary file outside the repository, such as one `mktemp` creates, never under `.git/`.
 A caller's marked part goes in as given.
 Run `gh pr create --base <base> --head <branch> --title <title> --body-file <file>` as a command of its own, ready rather than `--draft`, since a draft-to-ready flip does not reliably trigger CI.
-When `gh pr create` fails, return `FAIL <reason>`.
+When `gh pr create` fails because the GraphQL rate limit is used up, hold the title, branch, and base in shell variables and fall back to REST with `gh api "repos/<owner/name>/pulls" -f "title=$title" -f "head=$branch" -f "base=$base" -F "body=@$file" --jq '"\(.number) \(.html_url)"'`, never interpolating raw text into double quotes.
+When both fail, return `FAIL <reason>`.
 Delete the body file in a separate command, and leave it when the session may not delete it.
 Return `OPEN <number> <url>`.
 

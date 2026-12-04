@@ -52,8 +52,8 @@
         "./review-loop",
         "./land"
       ],
-      "description": "Seven agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, has Gemini Neon simplify the change and keeps it only when verify still passes, file-pr to open the pull request, babysit to run CI, CodeRabbit or Greptile, and review-loop's Standards and Spec subagents with one batched fix push (with such a bot, on the first and last reads; with none, on every pass and on local commits before each push, so CI runs once), and land to merge with the repository's merge method, watch the release, and clean up. full-stop runs the same steps and stops at a green pull request. No tracker required.",
-      "version": "4.6.0",
+      "description": "Seven agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, has Gemini Neon run a behavior-preserving simplify pass on non-trivial code diffs, runs a risk-tiered pre-push review-loop (Sol, Astra, and Fable with critical/major-only re-review, formal and verify-skill drift checks, and a single pre-push drive), opens the pull request with file-pr, babysits CI and bots with delta review on post-push fixes, and lands with the repository's merge method, release watch, and cleanup. full-stop runs the same steps in hold mode and stops at a green pull request. No tracker required.",
+      "version": "5.0.0",
       "author": {
         "name": "crodris"
       },
@@ -176,7 +176,7 @@
         "./verification-audit"
       ],
       "description": "Checks how well a repository proves agent work is correct, layer by layer, then closes each gap.",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "author": {
         "name": "crodris"
       },

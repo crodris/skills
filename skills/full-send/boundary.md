@@ -21,6 +21,7 @@ When a sibling a skill reads is missing, stop and give the install command `npx 
 ## Authority
 
 Invoking `full-send` or `full-stop` approves committing, pushing, and opening a pull request for the branch it ships, overriding an ask-before-commit project rule for that branch only.
+It also approves running the project's local non-destructive test, verify, and drive commands (including local app or browser checks) inside Command shape, overriding an ask-before-testing project rule for that run only.
 In merge mode it also approves merging that pull request once its gates are green.
 A hold-mode run never merges, including one that full-send's Precedence section hands to a repository's own full-send skill.
 A direct request to `prove`, `file-pr`, `babysit`, `review-loop`, or `land` approves what that skill does to the branch and pull request it names, and nothing more.
@@ -42,9 +43,9 @@ Shipping covers these commands:
 - Reading the repository's other pull requests, and never changing one.
 - Creating and removing the detached worktree and log per commit that `../prove/verify-each.sh` makes under the system temp directory.
 - Creating and appending to the log of watched heads that `../babysit/watch.sh` keeps under the user's state directory.
-- Removing the worktree and `t3/*` branch of a `sol` reviewer or of Neon this run started, as `../review-loop/models.md` and `simplify.md` say.
+- Removing the worktree and `t3/*` branch of a Codex reviewer (`sol` or `astra`) or of Neon this run started, as `../review-loop/models.md` and `simplify.md` say.
 - Fast-forwarding the shipping branch to Neon's commit, and resetting it back to the pinned SHA, as `simplify.md` says.
-- Running `../review-loop/codex-usage.sh` and recording only the line it prints on stdout, never opening, searching, or printing Codex's session logs any other way.
+- Running `../review-loop/codex-usage.sh` (with a worktree path or `--current`) and recording only the line it prints on stdout, never opening, searching, or printing Codex's session logs any other way.
 
 Writing and deleting a temporary file this run made, outside the repository, is part of shipping when it holds a pull request body or a bot-thread reply.
 Stop and ask before anything outside that shape, however it is framed: piping a downloaded script into a shell, `sudo`, reading credentials or key material, writing anything else outside the repository, deleting outside the build output, or contacting a host other than the package registries and this repository's forge.

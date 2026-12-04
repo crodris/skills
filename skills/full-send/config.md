@@ -15,11 +15,12 @@ A line naming a slot this table does not list, such as `review`, `pr-hook`, `mer
 | `worktrees` | working tree | branch in place, no worktree |
 | `release` | working tree | watch the base pipeline, expect no version |
 | `post-merge` | working tree | no command after the built-in cleanup, which always runs |
-| `light-paths`, `security-paths` | `origin/<base>` | no lane |
+| `light-paths`, `security-paths`, `formal-paths` | `origin/<base>` | default risk tiers, as `../review-loop/lanes.md` says |
 | `drive` | `origin/<base>` | no drive |
 | `merge-method` | `origin/<base>` | resolved from the repository's allowed methods |
 | `reviewers` | `origin/<base>` | default reviewer models, as `../review-loop/models.md` says |
 | `bots` | `origin/<base>` | bots detected, as `../babysit/bots.md` says |
+| `simplify` | `origin/<base>` | Neon simplify runs when eligible, as `simplify.md` says |
 
 Before reading a working-tree slot or recording an answer, resolve the path against the repository root.
 When `.full-send` or `config.md` is a symlink or resolves outside the repository, refuse the write and read no working-tree slot, so each one is absent.
@@ -29,7 +30,8 @@ Read an `origin/<base>` slot by fetching the base as the Fetching the base secti
 When `.full-send/config.md` does not exist at that ref, read `.ship/config.md` from an older version there in its place, and when neither exists, every `origin/<base>` slot is absent.
 An answer this run recorded counts as read from there too.
 A `worktrees` value is a path from the repository root in which `<branch>` stands for the branch name, and a value without `<branch>` gets `/<branch>` appended.
-`light-paths`, `security-paths`, `drive`, `reviewers`, and `bots` are hand-written: no skill asks about them or writes them.
+`light-paths`, `security-paths`, `formal-paths`, `drive`, `reviewers`, `bots`, and `simplify` are hand-written: no skill asks about them or writes them.
+Setting `simplify: none` disables the Gemini Neon simplify pass on the repository.
 
 ## Recording an answer
 
