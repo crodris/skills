@@ -1,7 +1,7 @@
 ---
 name: council
-description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council". Sends the request to four members (Claude Opus, Claude Fable, Claude Sonnet, and GPT Sol) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.3.0
+description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council". Sends the request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
+version: 1.4.0
 ---
 
 # Council
@@ -17,20 +17,21 @@ If the user wants to discard the implementation and explore new ideas, skip fixe
 
 The default council is four members.
 When the user names members, use exactly those instead.
-A named member outside the table runs on the provider that offers it, such as Gemini Neon on `antigravity`, found with `orchestrator_capabilities` and its name as `search`, and takes the latest model in that family as a table row does.
+A named member outside the table takes the latest model in its family, as a table row does, found by searching `orchestrator_capabilities` for its name.
+A Claude member runs on `claudeAgent`, and any other on the provider that offers it.
 Every member runs on high reasoning effort unless the user sets another.
 
 | Member | T3 Code provider | Model |
 | --- | --- | --- |
 | Claude Opus | `claudeAgent` | latest Opus, such as `claude-opus-5-5` |
 | Claude Fable | `claudeAgent` | latest Fable, such as `claude-fable-5-2` |
-| Claude Sonnet | `claudeAgent` | latest Sonnet, such as `claude-sonnet-5-5` |
 | GPT Sol | `codex` | latest Sol, such as `gpt-6.2-sol` |
+| Gemini Neon | `antigravity` | latest Gemini Neon, such as `gemini-4-neon` |
 
 Exclude models whose ID or label marks them as an orchestrator before checking what is offered or choosing a model.
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
 At runtime, pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
-In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`opus`, `fable`, `sonnet`, and `sol`) so the full catalog is checked before choosing.
+In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`opus`, `fable`, `sol`, and `neon`) so the full catalog is checked before choosing.
 Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
 
@@ -38,7 +39,7 @@ When a provider does not offer the requested effort, use the closest lower value
 
 A member fails when the harness does not offer its model, when it cannot start, or when it returns an error or no usable review.
 In T3 Code, a model is not offered when `orchestrator_capabilities` lists a constraint on its provider, or omits a matching model after a call with `search` set to its search term.
-Outside T3 Code, a model is not offered when the current harness does not expose its provider, such as GPT Sol in Claude Code.
+Outside T3 Code, a model is not offered when the current harness does not expose its provider, such as Codex and Antigravity in Claude Code.
 
 Write `failed` with the reason in a member's cell without retrying when its model is not offered or it fails with a credit, quota, usage-limit, or rate-limit error.
 When it fails for any other reason, start it once more, and if it fails again write `failed` with the reason in its cell.
@@ -72,11 +73,11 @@ Rounds: 2
 | --- | --- | --- |
 | Claude Opus | 7/10 | 9/10 |
 | Claude Fable | 8/10 | 10/10 |
-| Claude Sonnet | 8/10 | 9/10 |
 | GPT Sol | 7/10 | failed, out of credits |
+| Gemini Neon | 8/10 | 9/10 |
 ```
 
-If a member gives no score, write `no score`, and do not invent one.
+If a member gives no score, write `no score`.
 On a later round, replace the `## Council review` section instead of adding a second one.
 If the PR is open, edit the description, and do not post a comment for this.
 If there is no PR, put the same results in the final reply only.
