@@ -23,6 +23,10 @@ check "a shard past the last command is empty" "$(bash "$SHARD" 3 4 <<< 'a.sh &&
 check "an empty line outputs nothing" "$(bash "$SHARD" 0 4 <<< ''; printf .)" "."
 check "strips a trailing carriage return" "$(bash "$SHARD" 1 2 <<< $'a.sh && b.sh\r')" "b.sh"
 
+got=0
+bash "$SHARD" 0 1 <<< 'true &&  && true' >/dev/null 2>&1 || got=$?
+check "refuses a line bash cannot parse, such as an empty command" "$got" 2
+
 for args in "1 1" "x 2" "0 0" "-1 2" "0"; do
   got=0
   # shellcheck disable=SC2086 # the arguments are split on purpose
