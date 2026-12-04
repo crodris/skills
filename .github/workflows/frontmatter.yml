@@ -84,9 +84,9 @@ jobs:
         run: |
           verify=$(bash skills/prove/verify-each.sh --print . HEAD false | tail -n 1 | cut -f 2-)
           echo "$verify"
-          mapfile -t cmds < <(printf '%s\n' "$verify" | bash bin/verify-shard.sh $(( ${{ matrix.shard }} - 1 )) 4)
-          # A failed verify-shard.sh leaves no commands, which would pass without a check.
-          [ "${#cmds[@]}" -gt 0 ] || { echo "shard ${{ matrix.shard }} has no commands"; exit 1; }
+          shard=$(bash bin/verify-shard.sh $(( ${{ matrix.shard }} - 1 )) 4 <<< "$verify")
+          [ -n "$shard" ] || { echo "shard ${{ matrix.shard }} has no commands"; exit 1; }
+          mapfile -t cmds <<< "$shard"
           for cmd in "${cmds[@]}"; do
             echo "::group::$cmd"
             bash -c "$cmd"

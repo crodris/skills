@@ -10,4 +10,4 @@ usage() { echo "usage: verify-shard.sh <index> <count>" >&2; exit 2; }
 [[ $1 =~ ^[0-9]+$ && $2 =~ ^[1-9][0-9]*$ ]] || usage
 [ "$1" -lt "$2" ] || usage
 
-sed 's/ && /\n/g' | awk -v i="$1" -v n="$2" '(NR - 1) % n == i'
+exec awk -F ' && ' -v i="$1" -v n="$2" '{ sub(/\r$/, ""); for (k = 1; k <= NF; k++) if (c++ % n == i) print $k }'
