@@ -12,19 +12,21 @@ check() {
 }
 
 line='a.sh && b.sh x && c.sh && claude plugin validate --strict . && e.sh && f.sh && g.sh'
-all=$(printf '%s\n' "$line" | sed 's/ && /\n/g')
+all=$(printf '%s\n' 'a.sh' 'b.sh x' 'c.sh' 'claude plugin validate --strict .' 'e.sh' 'f.sh' 'g.sh')
 
-every=$(for i in 0 1 2; do printf '%s\n' "$line" | bash "$SHARD" "$i" 3; done | sort)
+every=$(for i in 0 1 2; do bash "$SHARD" "$i" 3 <<< "$line"; done | sort)
 check "three shards together hold every command once" "$every" "$(printf '%s\n' "$all" | sort)"
 check "shard 1 of 3 takes every third command from the second" \
-  "$(printf '%s\n' "$line" | bash "$SHARD" 1 3)" "$(printf '%s\n' 'b.sh x' 'e.sh')"
-check "one shard runs the whole line in order" "$(printf '%s\n' "$line" | bash "$SHARD" 0 1)" "$all"
-check "a shard past the last command is empty" "$(printf '%s\n' 'a.sh && b.sh' | bash "$SHARD" 3 4)" ""
+  "$(bash "$SHARD" 1 3 <<< "$line")" "$(printf '%s\n' 'b.sh x' 'e.sh')"
+check "one shard runs the whole line in order" "$(bash "$SHARD" 0 1 <<< "$line")" "$all"
+check "a shard past the last command is empty" "$(bash "$SHARD" 3 4 <<< 'a.sh && b.sh')" ""
+check "an empty line outputs nothing" "$(bash "$SHARD" 0 4 <<< ''; printf .)" "."
+check "strips a trailing carriage return" "$(bash "$SHARD" 1 2 <<< $'a.sh && b.sh\r')" "b.sh"
 
 for args in "1 1" "x 2" "0 0" "-1 2" "0"; do
   got=0
   # shellcheck disable=SC2086 # the arguments are split on purpose
-  echo a.sh | bash "$SHARD" $args >/dev/null 2>&1 || got=$?
+  bash "$SHARD" $args </dev/null >/dev/null 2>&1 || got=$?
   check "refuses the arguments '$args'" "$got" 2
 done
 
