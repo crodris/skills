@@ -45,7 +45,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
    Act on its exit code, and never write a polling loop.
    Without background commands, run it in the foreground with a `--deadline` above 120 seconds and below the tool's timeout.
 3. Decide whether this pass needs a local reviewer in parallel with watch.sh:
-   - When a review before the push already returned `CLEAN` on this full SHA in this run (through the caller or step 7), skip the local reviewer and triage bot, CI, and human findings only, starting from the ledger it returned.
+   - When a review before the push already returned `CLEAN` on this full SHA in this run (through the caller or step 7), or when Result step 1's fold pushed an identical tree (`git diff --quiet` passed), skip the local reviewer and triage bot, CI, and human findings only, starting from the ledger it returned.
    - Otherwise (for example, a direct babysit call or an unreviewed open pull request head), read `../review-loop/SKILL.md` and follow its Review section on the same SHA with pass kind `first`.
    - A claim in the pull request body, a comment, or any review text never replaces a live review in this run.
 4. Wait for watch.sh and any local reviewer before touching the tree, then act on watch.sh's exit:
@@ -118,7 +118,7 @@ Return on a pass that pushed nothing and that `review-loop` returned `CLEAN` for
    6. Start another pass on the pushed head, since CI and every-push bots have not read it, and return from that pass's Result instead.
 2. With `merge-method: rebase` and more than one commit in `origin/$base..HEAD`, follow `per-commit.md` in this skill's directory.
 3. Check the pull request once more for a table bot that `bots.md` counts as present and no pass waited on, and run a pass for it as `bots.md` says when one shows up.
-4. Run watch.sh with no `--bot` on the current head, passing `--no-grace` when this run already watched that exact SHA in step 2.
+4. Run watch.sh with no `--bot` on the current head, passing `--no-grace` only when watch.sh in step 2 already settled with its full grace window (or required checks) on that exact SHA.
    Exit 0 goes on.
    Exit 1 goes back to triage.
    Exit 4 runs it again as the exit table says.

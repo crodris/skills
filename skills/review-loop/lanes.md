@@ -13,7 +13,7 @@ A change that touches `.full-send/config.md` or `.ship/config.md` is never Small
 
 Take the first tier that matches:
 
-1. **High-risk**: any changed file matches `security-paths`, `formal-paths`, or the built-in sensitive globs (`*.tla`, `formal/**`, `.github/workflows/**`, `.full-send/**`, `.ship/**`, `**/migrations/**`, `**/*.sql`, `**/*auth*`, `**/*auth*/**`, `**/*perm*`, `**/*perm*/**`, `**/*crypto*`, `**/*crypto*/**`, `*.sh`), OR the change is a one-way door (destructive data change, schema or persistence migration, or breaking public contract), OR it changes more than 300 code lines.
+1. **High-risk**: any changed file matches `security-paths`, `formal-paths`, or the built-in sensitive globs (`**/*.tla`, `formal/**`, `.github/workflows/**`, `.full-send/**`, `.ship/**`, `**/migrations/**`, `**/*.sql`, `**/*auth*`, `**/*auth*/**`, `**/*perm*`, `**/*perm*/**`, `**/*crypto*`, `**/*crypto*/**`, `**/*.sh`), OR the change is a one-way door (destructive data change, schema or persistence migration, or breaking public contract), OR it changes more than 300 code lines.
    - Round 1 models: `fable` (medium) and `astra` (medium) in parallel.
    - Include these security brief rules word for word:
      - Report only vulnerabilities this diff adds, or a guard it adds that a caller can still go around, each with a concrete path from input an attacker controls, or data an attacker can read, to the harm.

@@ -103,10 +103,16 @@ expect "--current skips newer logs without rate limits and reads the newest acti
 run --current
 expect "--current picks newest event timestamp over session start order" 0 "5h=92.0% week=50.0%"
 
+# A newer week-only event does not hide an older still-active 5h window.
+{ meta /wt/week-only; jq -nc '{timestamp: "2026-11-25T18:25:00.000Z", type: "event_msg", payload: {type: "token_count", info: {total_token_usage: {total_tokens: 700}}, rate_limits: {secondary: {used_percent: 55.0, window_minutes: 10080}}}}'; } |
+  put "$home/sessions/2026/11/25/rollout-2026-11-25T18-25-00-l.jsonl"
+run --current
+expect "--current merges newest active value per window across sessions" 0 "5h=92.0% week=55.0%"
+
 # Six hours later, the 5h=92% window has expired while the weekly window is still active.
 NOW=$(jq -rn '"2026-11-26T00:30:00Z" | fromdateiso8601')
 run --current
-expect "--current drops expired 5h window while keeping active weekly window" 0 "week=50.0%"
+expect "--current drops expired 5h window while keeping active weekly window" 0 "week=55.0%"
 
 # Eight days later, both 5h and week windows have expired.
 NOW=$(jq -rn '"2026-12-04T00:00:00Z" | fromdateiso8601')

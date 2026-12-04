@@ -24,6 +24,6 @@ Return the evidence path with the `PASS` line, since the pull request body carri
 
 In `full-send`, `prove` and `simplify` skip the drive so the product is driven once on the settled branch in `../review-loop/before-push.md`, after review returns `CLEAN` and before the push.
 When that drive fails, fix the cause, re-run `prove` (`verify` and `drive`), and run one delta confirm review on the fix commit before pushing; failing past the loop cap returns `BLOCKED <what failed>`.
-After a push, `babysit` step 7 runs the drive once (through `../review-loop/before-push.md` when a delta review runs, or directly before pushing on a minor-only behavior fix) only when a post-push bot, CI, or human fix changes runtime behavior, and a failed drive returns `BLOCKED <what failed>`.
+After a push, `babysit` step 7 (`../babysit/SKILL.md`) decides when to re-run the drive once on post-push changes, and a failed drive returns `BLOCKED <what failed>`.
 Put the latest evidence path in the pull request body.
 A drive never replaces `verify`, a bot, or review.

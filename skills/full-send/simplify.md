@@ -12,7 +12,7 @@ Record `git rev-parse HEAD` as the pinned SHA, and record `git branch --show-cur
 Return `SIMPLIFY skipped: <reason>` without a dispatch when any of these holds:
 
 - `.full-send/config.md` on `origin/<base>` sets `simplify: none`.
-- Every changed file matches `light-paths`, or the diff touches only docs, prose, or config, or changes 40 or fewer code lines in `git diff --numstat "origin/$base...<pinned SHA>"` (excluding lockfiles and snapshots).
+- Every changed file matches `light-paths`, or the diff touches only docs, prose, or non-CI config, or changes 40 or fewer code lines as `../review-loop/lanes.md` counts code lines.
 - The run is outside T3 Code or inside a Claude Code subagent that the Agent tool started, since the completion notice for a delegate it starts reaches the top-level session, not the subagent.
 
 Call `orchestrator_capabilities` with `search: "neon"`, and pick the latest model id on the `antigravity` provider that contains `neon`, skipping any whose id or label marks it as an orchestrator.

@@ -34,7 +34,7 @@ Remove each one, and return `FAIL <reason>` when removing it would lose what the
 
 Without a working `gh`, skip this section and the Open it section, and go to the `HANDOFF` rule at the end of the file.
 With a working `gh`, run `gh pr list --head <branch> --base <base> --state open --json number,url,isCrossRepository`.
-When `gh pr list` fails because the GraphQL rate limit is used up, fall back to REST with `gh api "repos/<owner/name>/pulls?state=open&head=<owner>:<branch>&base=<base>" --jq '[.[] | select(.head.repo.full_name == "<owner/name>") | {number, url: .html_url}]'`, and use REST (`gh api "repos/<owner/name>/pulls/<n>" --jq .body` and `--method PATCH -F "body=@$file"`) to read and update its body.
+When `gh pr list` fails because the GraphQL rate limit is used up, fall back to REST with `gh api --method GET "repos/<owner/name>/pulls" -f state=open -f "head=$owner:$branch" -f "base=$base" --jq '[.[] | select(.head.repo.full_name == "<owner/name>") | {number, url: .html_url}]'`, and use REST (`gh api "repos/<owner/name>/pulls/<n>" --jq .body` and `--method PATCH -F "body=@$file"`) to read and update its body.
 Ignore a result whose `isCrossRepository` is `true`, since a fork's pull request can share the branch name.
 When it finds one, never open a second.
 Read the body with `gh pr view <n> --json body --jq .body`.
@@ -72,7 +72,7 @@ Write the body to a temporary file outside the repository, such as one `mktemp` 
 A caller's marked part goes in as given.
 Run `gh pr create --base <base> --head <branch> --title <title> --body-file <file>` as a command of its own, ready rather than `--draft`, since a draft-to-ready flip does not reliably trigger CI.
 When `gh pr create` fails because the GraphQL rate limit is used up, hold the title, branch, and base in shell variables and fall back to REST with `gh api "repos/<owner/name>/pulls" -f "title=$title" -f "head=$branch" -f "base=$base" -F "body=@$file" --jq '"\(.number) \(.html_url)"'`, never interpolating raw text into double quotes.
-When both fail, return `FAIL <reason>`.
+Return `FAIL <reason>` when `gh pr create` fails for any other reason, or when the REST fallback fails.
 Delete the body file in a separate command, and leave it when the session may not delete it.
 Return `OPEN <number> <url>`.
 

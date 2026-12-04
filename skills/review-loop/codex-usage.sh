@@ -16,10 +16,11 @@
 #
 #   tokens=<total> 5h=<percent>% week=<percent>%
 #
-# With --current, reads every rollout log, selects the newest active rate-limit
-# windows by event timestamp (falling back to the rollout filename timestamp),
-# drops any window whose resets_at (or event timestamp plus window_minutes) is
-# at or before the current time (override with CODEX_NOW for tests), and prints:
+# With --current, reads every rollout log, selects the newest active value per
+# window label by event timestamp across all sessions (falling back to the
+# rollout filename timestamp), drops any window whose resets_at (or event
+# timestamp plus window_minutes) is at or before the current time (override
+# with CODEX_NOW for tests), and prints:
 #
 #   5h=<percent>% week=<percent>%
 #
@@ -65,19 +66,30 @@ if [ "$1" = "--current" ]; then
         fromjson
         | select(.type == "event_msg" and .payload.type == "token_count")
         | ((.timestamp | parse_ts) | if . > 0 then . else $fallback end) as $ts
-        | [(.payload.rate_limits | objects) | .primary, .secondary
-            | objects
-            | select((.used_percent | type) == "number" and (.window_minutes | type) == "number")
-            | select(active($ts))
-            | "\(window)=\(.used_percent)%"]
-        | select(length > 0)
-        | "\($ts)\t\($name)\t\(join(" "))"
+        | (.payload.rate_limits | objects) | .primary, .secondary
+        | objects
+        | select((.used_percent | type) == "number" and (.window_minutes | type) == "number")
+        | select(active($ts))
+        | "\($ts)\t\($name)\t\(.window_minutes)\t\(window)=\(.used_percent)%"
       ) catch empty' "$log" 2>/dev/null) || true
     [ -z "$out" ] || rows+="$out"$'\n'
   done < <(find "$home/sessions" "$home/archived_sessions" -name 'rollout-*.jsonl' -type f -print0 2>/dev/null || true)
 
   [ "$found" -eq 1 ] || { echo "codex-usage.sh: no Codex session log found" >&2; exit 1; }
-  line=$(printf '%s' "$rows" | LC_ALL=C sort -t $'\t' -k1,1n -k2,2 | tail -n 1 | cut -f 3)
+  line=$(printf '%s' "$rows" | awk -F'\t' '
+    NF == 4 {
+      mins = $3 + 0
+      ts = $1 + 0
+      name = $2
+      if (!(mins in best_ts) || ts > best_ts[mins] || (ts == best_ts[mins] && name >= best_name[mins])) {
+        best_ts[mins] = ts
+        best_name[mins] = name
+        best_val[mins] = $4
+      }
+    }
+    END {
+      for (m in best_val) printf "%d\t%s\n", m, best_val[m]
+    }' | LC_ALL=C sort -t $'\t' -k1,1n | cut -f 2 | paste -sd ' ' -)
   [[ $line =~ ^[0-9a-z]+=[0-9.]+%(\ [0-9a-z]+=[0-9.]+%)*$ ]] || {
     echo "codex-usage.sh: no usable active rate_limits in Codex session logs" >&2
     exit 1
