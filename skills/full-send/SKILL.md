@@ -65,7 +65,7 @@ After cases 3 to 6:
    A settled branch equal to `base` is a stop.
 2. For cases 3 and 4, commit a `.full-send/config.md` this run wrote, on its own.
 3. For cases 3 and 4, when the branch has never been pushed and is behind `origin/$base`, run `git rebase --autostash "origin/$base"` and resolve any conflict the way the change intends.
-4. For case 5, go straight to Call the skills step 5 (skipping `simplify` unless the user asked for it), with the `PASS` line added to the run section through the Reuse an open one section of `../file-pr/SKILL.md`, and stop on its `FAIL`.
+4. For case 5, when the user explicitly requested simplification, follow Call the skills step 2 with the `PASS` line and continue at step 3 when it keeps a commit; otherwise go straight to Call the skills step 5, with the `PASS` line (and `SIMPLIFY` line if step 2 ran) added to the run section through the Reuse an open one section of `../file-pr/SKILL.md`, and stop on its `FAIL`.
 5. For case 6, go to Call the skills step 2 with the `PASS` line in the run section.
 
 ## Call the skills in order

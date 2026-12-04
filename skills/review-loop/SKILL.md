@@ -75,7 +75,7 @@ Default cap is 3 review rounds (or 3 post-push passes), extended to 5 only when 
 Past the budget, return `BLOCKED` with the open findings.
 A pass whose new findings are all non-blocking dispositions them (batching worthwhile contained minors on Round 1) and returns `CLEAN`.
 A finding disputed twice is `BLOCKED` with both sides for the user to decide.
-A confirmed `critical` or `major` whose root cause an earlier round or push already carried a fix for is `BLOCKED`, since the fixes are going in circles.
+Other than a copied defect in another file below, a confirmed `critical` or `major` whose root cause an earlier round or push already carried a fix for is `BLOCKED`, since the fixes are going in circles.
 A copy of a fixed defect found in another file is a new finding, not going in circles.
 
 ## Fix
