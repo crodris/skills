@@ -98,7 +98,7 @@ To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx sk
 
 `council` sends the same review or feedback request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council, in a message or in a standing rule.
-A quick round (`quick.md`) asks each member on low effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
+A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.
 
 ### frontend-design-pipeline (v1.3.1)
