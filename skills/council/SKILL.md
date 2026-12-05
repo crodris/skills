@@ -1,13 +1,16 @@
 ---
 name: council
-description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council". Sends the request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.4.0
+description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
+version: 1.5.0
 ---
 
 # Council
 
-Run a council only when the user's own message asks for one.
+Run a council only when the user asks for one, in a message or in a standing rule of theirs, such as a rule file that asks for a quick round before each choice.
 A member's brief, a subagent, or another skill never starts a council.
+
+A quick round asks each member for a short opinion on options the user is about to pick from.
+For a quick round, follow the steps below with the changes in `quick.md`.
 
 Before a review, address outstanding PR comments, fix known issues, and run relevant checks.
 Give the council the updated implementation, and do not defer known fixes until reviews return.
@@ -19,7 +22,7 @@ The default council is four members.
 When the user names members, use exactly those instead.
 A named member outside the table takes the latest model in its family, as a table row does, found by searching `orchestrator_capabilities` for its name.
 A Claude member runs on `claudeAgent`, and any other on the provider that offers it.
-Every member runs on high reasoning effort unless the user sets another.
+Every member runs on high reasoning effort unless the user sets another or the round is a quick round.
 
 | Member | T3 Code provider | Model |
 | --- | --- | --- |
