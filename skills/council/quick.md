@@ -5,13 +5,13 @@ It costs a small part of a review round, so it can run before every such choice.
 
 ## How it differs from a review round
 
-- Every member runs on low reasoning effort, or the lowest value its provider lists.
+- Every member runs on medium reasoning effort, or the closest lower value its provider lists.
 - No member gets a worktree or a separate checkout.
 - Every brief carries both the one-of-several line and the read-only line from `SKILL.md`.
 - The brief names the exact files to look at, such as stills, videos, or one source file, and says not to explore any repository.
 - The brief holds the options, what each one is, and the fixed constraints, so a member needs nothing else.
 - There is no score out of 10 for the work as a whole, no severity, and no second round.
-- A failed member is written as `failed` with the reason, and is not started again.
+- A failed member is written as `failed` with the reason, and not started again.
 
 ## The reply each member gives
 
