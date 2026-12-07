@@ -291,8 +291,9 @@ Every visual surface the PR touches gets a before/after pair:
 - **before** is the surface on the base build, at the same viewport and theme
 - **after** is the same surface on the PR build
 
-Combine each pair into one image with `node <this skill's directory>/pair.mjs <out> <before> <after>`, run from the checkout so it finds Playwright.
+Combine each pair into one image with `node <this skill's directory>/pair.mjs <out> <before> <after>`, run from the checkout, which needs `playwright` or `@playwright/test`; the script prints how to use a global install when neither is there.
 Pass `--crop x,y,w,h` to cut both shots to the changed area, and `--mark x,y,w,h` (or `--mark-before` and `--mark-after`) to box the change.
+Coordinates are screenshot pixels. In a full-page shot, add the scroll offset to a `getBoundingClientRect` `x` and `y`, not its size. Scale all four by the device scale factor, except for `scale: 'css'` shots.
 Present the pairs as a `| Change | Before and after |` table, one row per pair, with a caption that says what was wrong and what changed.
 
 Capture each pair while both previews are warm, before stage 5 rebuilds the PR side.

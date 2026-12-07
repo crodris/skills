@@ -39,7 +39,7 @@ skills/review-loop/lanes.md 613
 skills/review-loop/models.md 980
 skills/review-loop/SKILL.md 1621
 skills/review/SKILL.md 2110
-skills/review/ui.md 2540
+skills/review/ui.md 2580
 skills/rewrite/setup.md 1101
 skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
