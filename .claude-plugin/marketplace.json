@@ -53,7 +53,7 @@
         "./land"
       ],
       "description": "Seven agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, has Gemini Neon run a behavior-preserving simplify pass on non-trivial code diffs, runs a risk-tiered pre-push review-loop (Sol, Astra, and Fable with critical/major-only re-review, formal and verify-skill drift checks, and a single pre-push drive), opens the pull request with file-pr, babysits CI and bots with delta review on post-push fixes, and lands with the repository's merge method, release watch, and cleanup. full-stop runs the same steps in hold mode and stops at a green pull request. No tracker required.",
-      "version": "5.0.0",
+      "version": "5.0.1",
       "author": {
         "name": "crodris"
       },
@@ -80,7 +80,7 @@
         "./review"
       ],
       "description": "Checks a pull request against the issue it claims to close, on running builds of the branch and its base, and posts one review with inline findings.",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": {
         "name": "crodris"
       },

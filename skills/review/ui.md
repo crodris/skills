@@ -114,14 +114,14 @@ const SELECTOR = '<selector>'   // the element to measure
 const result = await page.evaluate(measure, SELECTOR)   // page.evaluate does not close over Node variables
 ```
 
-A `null` contrast means the surface is a gradient, an image, or a translucent stack, or the text itself is translucent, and only sampled pixels give the true number.
+A `null` contrast means a gradient, an image, a translucent stack, or translucent text, and only sampled pixels give the true number.
 Never quote a ratio you got by treating `transparent` as black.
 
 ### Sample pixels for any visibility claim
 
 Computed styles show what was asked for, and pixels show what landed.
 A box-shadow still paints a halo when `getComputedStyle` reports `border: 0px`, and a neighbour's border can delineate an edge by coincidence.
-For any claim that a user can or cannot see something, clip a screenshot to the boundary, decode it, and compare row averages either side of the edge.
+For any claim about whether a user can see something, clip a screenshot to the boundary, decode it, and compare row averages either side of the edge.
 The same measurement proves that a claimed fix landed.
 
 A page cannot screenshot itself, so this runs in Node with Playwright.
@@ -286,16 +286,20 @@ Measure the broken state on base before crediting a fix the PR claims.
 
 ## Capture
 
-Every visual surface the PR touches gets a before/after pair, presented as a two-column table:
+Every visual surface the PR touches gets a before/after pair:
 
 - **before** is the surface on the base build, at the same viewport and theme
 - **after** is the same surface on the PR build
+
+Combine each pair into one image with `node <this skill's directory>/pair.mjs <out> <before> <after>`, run from the checkout so it finds Playwright.
+Pass `--crop x,y,w,h` to cut both shots to the changed area, and `--mark x,y,w,h` (or `--mark-before` and `--mark-after`) to box the change.
+Present the pairs as a `| Change | Before and after |` table, one row per pair, with a caption that says what was wrong and what changed.
 
 Capture each pair while both previews are warm, before stage 5 rebuilds the PR side.
 Re-assert build identity before any screenshot taken after stage 5.
 
 Each finding with a visual component also gets one annotated capture.
-Inject overlays into the page before capturing: guide lines at the two edges that should agree, a labelled band across the gap, and dashed outlines that carry the measured value.
+Inject overlays before capturing: guide lines at the two edges that should agree, a labelled band across the gap, and dashed outlines that carry the measured value.
 The annotation and the measurement state the same number.
 
 ## Hosting

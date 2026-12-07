@@ -1,7 +1,7 @@
 ---
 name: file-pr
 description: Opens or updates the pull request for a pushed branch, with the title, body, and secrets check that full-send and execute share. Use when the user asks to open, file, or create a pull request for the current branch.
-version: 5.0.0
+version: 5.0.1
 ---
 
 # File a pull request
@@ -61,9 +61,10 @@ Name the outcome for the user, not the mechanism:
    > Problem first: My "new worktree" default was ignored on existing worktrees. Now your preferences always apply.
 
 2. End that opening with a merge-danger line: a two-way door when the change is cheap to roll back, or a one-way door when it deletes data, migrates a schema, or publishes something others depend on, and who or what breaks if it is wrong.
-3. Lead the summary with the smallest visual that makes the change clear, such as pseudocode, a call tree, a component tree, a file tree, Mermaid, or a `diff` sketch.
+3. Lead the summary with the smallest visual that makes the change clear, such as pseudocode, a tree, Mermaid, or a `diff` sketch.
    Skip it when one sentence does.
 4. Show evidence as before and after when a before exists: the drive's screenshot, or the command output that failed before and passes now.
+   Combine each screenshot pair into one side-by-side image with the change boxed, using `../review/pair.mjs` when installed, in a `| Change | Before and after |` table whose caption says what was wrong and what changed.
 5. Add the caller's body parts, with its run section between the two markers.
 
 ## Open it

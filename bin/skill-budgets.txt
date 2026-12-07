@@ -27,7 +27,7 @@ skills/execute/trackers.md 2062
 skills/execute/trackers/asana.md 847
 skills/execute/trackers/linear.md 644
 skills/execute/trackers/merge-closer.md 2728
-skills/file-pr/SKILL.md 979
+skills/file-pr/SKILL.md 1010
 skills/frontend-design-pipeline/directions.md 686
 skills/frontend-design-pipeline/SKILL.md 655
 skills/html-comms/SKILL.md 687
@@ -39,7 +39,7 @@ skills/review-loop/lanes.md 613
 skills/review-loop/models.md 980
 skills/review-loop/SKILL.md 1621
 skills/review/SKILL.md 2110
-skills/review/ui.md 2476
+skills/review/ui.md 2540
 skills/rewrite/setup.md 1101
 skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
