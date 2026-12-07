@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.0.0)
+### full-send (v5.0.1)
 
 Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
 Each one ends with a result line that the next one reads.
@@ -81,7 +81,7 @@ Ryan Uesato built `fathom-progress`, a Claude Code mod that draws a progress ban
 It reads the run's tasks from beads or the committed checklist, and never changes them.
 Its [README](./mods/fathom-progress/README.md) covers setup, what the band shows, and working on the mod.
 
-### review (v1.2.2)
+### review (v1.2.3)
 
 `review` checks a pull request against the issue it claims to close, on running builds of the branch and its base, and posts one review with inline findings.
 It reads its build, serving, and measuring steps from `ui.md` only when the pull request changes what the app renders.

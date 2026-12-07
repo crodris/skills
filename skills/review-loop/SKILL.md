@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.0.0
+version: 5.0.1
 ---
 
 # Review loop
