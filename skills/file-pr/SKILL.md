@@ -64,7 +64,7 @@ Name the outcome for the user, not the mechanism:
 3. Lead the summary with the smallest visual that makes the change clear, such as pseudocode, a tree, Mermaid, or a `diff` sketch.
    Skip it when one sentence does.
 4. Show evidence as before and after when a before exists: the drive's screenshot, or the command output that failed before and passes now.
-   Combine each screenshot pair into one side-by-side image with the change boxed, using `../review/pair.mjs` when installed, in a `| Change | Before and after |` table whose caption says what was wrong and what changed.
+   Present screenshot pairs as the Capture section of `<this skill's directory>/../review/ui.md` says when the review skill is installed, and otherwise in a Before and After table whose caption says what was wrong and what changed.
 5. Add the caller's body parts, with its run section between the two markers.
 
 ## Open it

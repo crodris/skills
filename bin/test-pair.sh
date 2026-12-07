@@ -20,8 +20,11 @@ expect() {
 }
 
 expect "missing images print usage" 2 "usage:" out.png
-expect "a crop with 3 numbers fails" 1 "not x,y,w,h: 1,2,3" out.png a.png b.png --crop 1,2,3
-expect "a mark that is not a number fails" 1 "not x,y,w,h: 1,2,3,x" out.png a.png b.png --mark 1,2,3,x
+expect "a crop with 3 numbers fails" 1 "not x,y,w,h with a positive width and height: 1,2,3" out.png a.png b.png --crop 1,2,3
+expect "a mark that is not a number fails" 1 "positive width and height: 1,2,3,x" out.png a.png b.png --mark 1,2,3,x
+expect "a mark with an empty field fails" 1 "positive width and height: 10,20,300," out.png a.png b.png --mark 10,20,300,
+expect "a mark with an empty middle field fails" 1 "positive width and height: 10,,300,40" out.png a.png b.png --mark 10,,300,40
+expect "a crop with zero width fails" 1 "positive width and height: 0,0,0,10" out.png a.png b.png --crop 0,0,0,10
 expect "a flag with no value fails" 1 "--mark-after needs x,y,w,h" out.png a.png b.png --mark-after
 expect "an unknown flag fails" 1 "unknown flag --box" out.png a.png b.png --box 1,2,3,4
 

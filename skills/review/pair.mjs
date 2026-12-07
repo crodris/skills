@@ -21,8 +21,10 @@ if (!out || !before || !after) {
 }
 
 const rect = (s) => {
-  const r = s.split(',').map(Number)
-  if (r.length !== 4 || r.some((n) => !Number.isFinite(n))) throw new Error(`not x,y,w,h: ${s}`)
+  const parts = s.split(',')
+  const r = parts.map(Number)
+  const bad = parts.length !== 4 || parts.some((p) => p.trim() === '') || r.some((n) => !Number.isFinite(n))
+  if (bad || r[2] <= 0 || r[3] <= 0) throw new Error(`not x,y,w,h with a positive width and height: ${s}`)
   return r
 }
 let crop
@@ -55,14 +57,26 @@ ${panel('Before', before, marks.before)}${panel('After', after, marks.after)}</d
 
 const require = createRequire(join(process.cwd(), 'package.json'))
 let playwright
-try {
-  playwright = require('playwright')
-} catch {
-  playwright = require('@playwright/test')
+for (const name of ['playwright', '@playwright/test']) {
+  try {
+    playwright = require(name)
+    break
+  } catch {
+    // Try the next package name.
+  }
+}
+if (!playwright) {
+  console.error('pair.mjs needs playwright or @playwright/test in this checkout. Without either, run: npm i -g playwright, then NODE_PATH="$(npm root -g)" node pair.mjs ...')
+  process.exit(3)
 }
 const { chromium } = playwright
 // The checkout's Playwright may not have its own browser downloaded, so fall back to installed Chrome.
-const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }))
+const firstLine = (e) => String(e?.message ?? e).split('\n')[0]
+const browser = await chromium.launch().catch((own) =>
+  chromium.launch({ channel: 'chrome' }).catch((chrome) => {
+    throw new Error(`no browser. Playwright's: ${firstLine(own)} Chrome: ${firstLine(chrome)} Install Playwright's chromium browser, or Google Chrome.`)
+  }),
+)
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 })
   await page.setContent(html)
