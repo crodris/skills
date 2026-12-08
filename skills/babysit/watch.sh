@@ -7,10 +7,12 @@
 #          [--bot <bot>]... [--rerequest <bot>]... [--retry <bot>]...
 #          [--retry-in <seconds, default 0>] [--silent-after <seconds, default 600>]
 #          [--deadline <seconds, default 1800>] [--interval <seconds, default 30>]
-#          [--no-grace]
+#          [--no-grace] [--require-clean-bots]
 #   <bot> is coderabbit or greptile.
 #   --no-grace sets SETTLE_GRACE to 0 for an already-watched SHA while still
 #   enforcing required checks and the no-checks-registered guard.
+#   --require-clean-bots exits 9 when any own_severity bot (such as CodeRabbit)
+#   reported Critical or Major findings on <head-sha>.
 #
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
@@ -60,6 +62,8 @@
 # | 8    | the base branch moved since the start and the new base commits touch |
 # |      | files this pull request changes, after every check passed, or a      |
 # |      | CONFLICTING pull request has no check registered, at any point       |
+# | 9    | --require-clean-bots found Critical or Major bot findings on         |
+# |      | <head-sha>                                                           |
 #
 # stdout gets a status line on each poll whose status changed, then one verdict
 # line. gh's stderr is passed through, never hidden.
@@ -84,6 +88,7 @@ finish() {
     unavailable) exit 6 ;;
     closed) exit 7 ;;
     base-moved) exit 8 ;;
+    bot-findings) exit 9 ;;
   esac
 }
 
@@ -109,7 +114,7 @@ BOTS='{
   "coderabbit": {
     "login": "coderabbitai",
     "rerequest": "@coderabbitai review",
-    "own_severity": "(</picture>|🔴|🟠) (Critical|Major)(\\*\\*|_)",
+    "own_severity": "(</picture>|🔴|🟠)[[:space:]]*\\*{0,2}[[:space:]]*(Critical|Major)",
     "check_run": "CodeRabbit",
     "status": {"context": "CodeRabbit", "settled": "Review completed", "skipped": "Review skipped"}
   },
@@ -266,21 +271,26 @@ STILL_PENDING='[
 ] | join("; ")'
 
 usage() {
-  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace]" >&2
+  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace] [--require-clean-bots]" >&2
   echo "  --rerequest <bot> implies --bot <bot> and posts its re-request comment once, after a poll finds the pull request open on <head-sha> and the bot not settled" >&2
   echo "  a bot that labels its own findings is re-requested only when it labeled one Critical or Major on the pull request; otherwise it exits 2" >&2
   echo "  --retry <bot> implies --bot <bot> and asks again, once, for a rate-limited review no sooner than --retry-in seconds after the start" >&2
   echo "  --no-grace skips the late-check settle grace window for a SHA already watched" >&2
+  echo "  --require-clean-bots exits 9 if an own_severity bot reported Critical or Major findings on <head-sha>" >&2
   finish usage "$1"
 }
 
 add() { jq -c --arg b "$1" 'if any(.[]; . == $b) then . else . + [$b] end'; }
 
-pr='' sha='' repo='' deadline=1800 interval=30 retry_in=0 silent_after=600 bots='[]' forced='[]' retry='[]'
+pr='' sha='' repo='' deadline=1800 interval=30 retry_in=0 silent_after=600 bots='[]' forced='[]' retry='[]' require_clean_bots=0
 while [ $# -gt 0 ]; do
   case $1 in
     --no-grace)
       SETTLE_GRACE=0
+      shift
+      ;;
+    --require-clean-bots)
+      require_clean_bots=1
       shift
       ;;
     --repo | --bot | --rerequest | --retry | --retry-in | --silent-after | --deadline | --interval)
@@ -319,6 +329,49 @@ done
 
 errfile=$(mktemp)
 trap 'rm -f "$errfile"' EXIT
+
+# Checks every own_severity bot (such as CodeRabbit) for Critical or Major
+# findings tied to <head-sha> across reviews, inline comments, and overflow
+# issue comments. Exits 9 (bot-findings) on the first match.
+check_clean_bots() {
+  local bot login pattern path out rc sha7=${sha:0:7}
+  for bot in $(jq -r 'to_entries[] | select(.value.own_severity != null) | .key' <<<"$BOTS" | tr -d '\r'); do
+    login=$(jq -r --arg b "$bot" '.[$b].login' <<<"$BOTS")
+    pattern=$(jq -r --arg b "$bot" '.[$b].own_severity' <<<"$BOTS")
+    for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments"; do
+      rc=0
+      out=$(gh api --paginate "repos/$repo/$path" 2>"$errfile") || rc=$?
+      [ "$rc" = 0 ] || finish forge "reading $bot findings failed: $(tr '\n' ' ' <"$errfile")"
+      case $path in
+        pulls/*/reviews)
+          if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
+            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
+            and .commit_id == $s
+            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
+            finish bot-findings "$bot reported Critical or Major findings on $sha7"
+          fi
+          ;;
+        pulls/*/comments)
+          if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
+            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
+            and (.commit_id == $s or .original_commit_id == $s)
+            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
+            finish bot-findings "$bot reported Critical or Major findings on $sha7"
+          fi
+          ;;
+        issues/*/comments)
+          if jq -se --arg l "$login" --arg s "$sha" --arg s7 "$sha7" --arg p "$pattern" 'add // [] | any(.[];
+            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
+            and ((.body // "" | contains("coderabbit-collapsed-overflow:v1:" + $s))
+              or (.body // "" | contains("for `" + $s7 + "`")))
+            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
+            finish bot-findings "$bot reported Critical or Major findings on $sha7"
+          fi
+          ;;
+      esac
+    done
+  done
+}
 
 # Succeeds when one of the bot's review comments or reviews on the pull request
 # carries its own Critical or Major label (own_severity), or when the bot has no
@@ -569,6 +622,7 @@ while :; do
           no_checks=1
         else
           if base_moved; then finish base-moved "$(v '"\(.checks.passed) checks passed"')"; fi
+          [ "$require_clean_bots" = 0 ] || check_clean_bots
           finish passed "$(v '"\(.checks.passed) checks passed"')"
         fi
         ;;

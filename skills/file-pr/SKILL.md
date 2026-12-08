@@ -1,7 +1,7 @@
 ---
 name: file-pr
 description: Opens or updates the pull request for a pushed branch, with the title, body, and secrets check that full-send and execute share. Use when the user asks to open, file, or create a pull request for the current branch.
-version: 5.0.1
+version: 5.1.0
 ---
 
 # File a pull request

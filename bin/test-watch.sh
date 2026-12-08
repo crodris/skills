@@ -43,7 +43,7 @@ printf '%s\n' "$*" >> "$FIXTURES/gh.log"
 if [ "$1 $2" = "pr comment" ] && [ -e "$FIXTURES/comment.err" ]; then cat "$FIXTURES/comment.err" >&2; exit 1; fi
 if [ "$1 $2" = "api --paginate" ]; then
   if [ -e "$FIXTURES/pr-comments.err" ]; then cat "$FIXTURES/pr-comments.err" >&2; exit 1; fi
-  case $3 in */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
+  case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
   if [ -e "$FIXTURES/$f" ]; then cat "$FIXTURES/$f"; else echo '[]'; fi
   exit 0
 fi
@@ -118,6 +118,7 @@ case_dir() { dir=$(mktemp -d "$tmp/case.XXXX"); }
 
 # finding <file> <login> <label line>: one comment or review by <login> whose body opens with <label line>.
 finding() { jq -n --arg l "$2" --arg b "$3" '[{user: {login: $l}, body: ($b + "\n\n**Fix the thing.**")}]' > "$dir/$1"; }
+CR_CRIT='**<picture><img src="x.svg" alt=""></picture> Critical** · **Security**'
 CR_MAJOR='**<picture><img src="x.svg" alt=""></picture> Major** · **Functional Correctness**'
 CR_MINOR='**<picture><img src="x.svg" alt=""></picture> Minor** · **Functional Correctness**'
 
@@ -1006,5 +1007,32 @@ SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
 WATCH_GRACE=60 run 7 $SHA --repo o/r --interval 0 --deadline 1 --no-grace
 expect_exit "--no-grace still waits when pull request CI has no checks registered" 4
 expect_in "--no-grace prints no checks registered" out "no checks registered"
+
+# --require-clean-bots blocks when an own_severity bot (CodeRabbit) reported Critical or Major on <head-sha>.
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, body: ($b + "\n\nFix this.")}]' > "$dir/pr-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Major inline comment on head SHA" 9
+expect_in "--require-clean-bots names coderabbit on exit 9" out "bot-findings: coderabbit reported Critical or Major findings"
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_CRIT" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, body: ($b + "\n\nFix this.")}]' > "$dir/pr-reviews.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Critical review on head SHA" 9
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ("<!-- coderabbit-collapsed-overflow:v1:" + $s + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Major overflow comment on head SHA" 9
+
+case_dir
+jq -n --arg old "$OLD" --arg cur "$SHA" --arg maj "$CR_MAJOR" --arg min "$CR_MINOR" \
+  '[{user: {login: "coderabbitai[bot]"}, commit_id: $old, body: ($maj + "\n\nOld.")}, {user: {login: "coderabbitai[bot]"}, commit_id: $cur, body: ($min + "\n\nMinor.")}]' > "$dir/pr-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots passes when only older SHA had Major and head SHA has Minor" 0
 
 [ "$failures" = 0 ]

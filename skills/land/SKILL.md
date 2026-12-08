@@ -1,7 +1,7 @@
 ---
 name: land
 description: Merges a pull request that babysit reported ready, after a merge gate, with the repository's merge method, then watches the release run and cleans up what the full-send run created. Read by full-send in merge mode; use when the user asks to land a ready pull request.
-version: 5.0.1
+version: 5.1.0
 ---
 
 # Land
@@ -28,7 +28,7 @@ Otherwise full-send asks in its one round of questions, with one option per allo
 When `gh pr view <n> --json state --jq .state` prints `MERGED`, skip this gate and the merge, record the merge commit as the Merge section says, run every later command in the foreground as it says, and go on to Release.
 Merge only when every item holds, and return `BLOCKED <item>` on the first that fails.
 
-1. Run `bash <this skill's directory>/../babysit/watch.sh <n> <sha> --repo <owner/name>` with no `--bot`, adding `--no-grace` only when `babysit`'s watch.sh already settled with its full grace window (or required checks) on that exact `<sha>` in this run, in the background, or in the foreground with a `--deadline` above 120 seconds (or 30 seconds with `--no-grace`) and below the tool's timeout, as Each pass step 2 of `../babysit/SKILL.md` says.
+1. Run `bash <this skill's directory>/../babysit/watch.sh <n> <sha> --repo <owner/name> --require-clean-bots` with no `--bot`, adding `--no-grace` only when `babysit`'s watch.sh already settled with its full grace window (or required checks) on that exact `<sha>` in this run, in the background, or in the foreground with a `--deadline` above 120 seconds (or 30 seconds with `--no-grace`) and below the tool's timeout, as Each pass step 2 of `../babysit/SKILL.md` says.
    On exit 4, run it again, up to 3 times, then `BLOCKED`.
    It passes this gate only on exit 0.
 2. The pull request is open, targets `base`, and its head is still `<sha>`.
@@ -37,7 +37,7 @@ Merge only when every item holds, and return `BLOCKED <item>` on the first that 
 4. Read `mergeable` and `mergeStateStatus` with `gh pr view <n> --json mergeable,mergeStateStatus`.
    While `mergeable` is `UNKNOWN`, re-read it up to 5 times, 10 seconds apart, before deciding.
    `mergeable` is `MERGEABLE` and `mergeStateStatus` is neither `BLOCKED` nor `DIRTY`, since green checks and a blocked merge button are separate facts.
-5. The ledger in the run section has no open confirmed critical or major, and no open blocking finding.
+5. The ledger in the run section has no open confirmed critical or major, no open blocking finding, and zero `Critical` or `Major` findings from any `own_severity` bot on `<sha>`.
    A run section with neither finding lines nor `Ledger: none` fails this item, whatever usage lines it holds.
 6. On a direct land request with no `PASS` line in the run section, return `BLOCKED proof` and say to run `full-send` on the pull request first, since `full-send` records the `PASS` line.
 7. The proof covers the diff.
