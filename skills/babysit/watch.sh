@@ -17,7 +17,8 @@
 #   posted on that SHA (original_commit_id) or that sits on it (commit_id) with
 #   an unresolved review thread. GitHub moves an inline comment's commit_id to
 #   the current head while its line still exists, so a finding posted on an older
-#   head and since resolved does not count.
+#   head and since resolved does not count. A thread still open on a comment whose
+#   line has since changed keeps an older commit_id, so it does not count either.
 #
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
@@ -404,7 +405,7 @@ check_clean_bots() {
             case $rc in
               0) finish bot-findings "$bot reported Critical or Major findings on $sha7" ;;
               1) ;;
-              *) finish forge "reading $bot review threads failed: no thread for a finding in the answer" ;;
+              *) finish forge "reading $bot review threads failed: the answer has no threads, or none for a finding" ;;
             esac
           fi
           ;;
