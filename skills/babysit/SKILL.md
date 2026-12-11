@@ -1,7 +1,7 @@
 ---
 name: babysit
 description: Watches one pull request until it is ready to merge, running CI, review bots, and review-loop on unreviewed heads or post-push fixes, pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
-version: 5.1.0
+version: 5.2.0
 ---
 
 # Babysit

@@ -133,7 +133,7 @@ cp "$dir/.claude-plugin/marketplace.json" "$root/hook-wt/.claude-plugin/marketpl
 git -C "$dir" checkout -q -- .claude-plugin/marketplace.json
 (cd "$root/hook-wt" && "$dir/bin/hooks/pre-commit" > /dev/null 2>&1)
 if grep -qxF 'version: 2.5.0' "$root/hook-wt/skills/build/SKILL.md" &&
-  git -C "$root/hook-wt" diff --cached --name-only | grep -qxF skills/build/SKILL.md; then
+  grep -qxF skills/build/SKILL.md <(git -C "$root/hook-wt" diff --cached --name-only); then
   echo "ok: the hook syncs and stages the linked worktree it runs in"
 else echo "FAIL: the hook did not sync the linked worktree"; failures=$((failures + 1)); fi
 if git -C "$dir" diff --quiet && git -C "$dir" diff --cached --quiet; then echo "ok: the hook leaves the hook file's own checkout alone"; else

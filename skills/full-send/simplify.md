@@ -1,7 +1,7 @@
 # Simplify pass
 
 Read by step 2 of `SKILL.md`, with `base`, `$branch`, what changed and why, and the `verify` that the last `PASS` line from prove names.
-Gemini Neon makes the branch's changes as simple, lean, and fast as it can without changing observable behavior, and gives a reason for each change.
+The simplifier that Dispatch picks makes the branch's changes as simple, lean, and fast as it can without changing observable behavior, and gives a reason for each change.
 It commits in a worktree of its own, and the shipping branch fast-forwards to that commit.
 `prove` then keeps the commit only when `verify` passes with no fixes and no forbidden path changed, so a regression is discarded, not repaired.
 The review loop then reads the simplified branch like any other change.
@@ -15,17 +15,26 @@ Return `SIMPLIFY skipped: <reason>` without a dispatch when any of these holds:
 - Every changed file matches `light-paths`, or the diff touches only docs, prose, or non-CI config, or changes 40 or fewer code lines as `../review-loop/lanes.md` counts code lines.
 - The run is outside T3 Code or inside a Claude Code subagent that the Agent tool started, since the completion notice for a delegate it starts reaches the top-level session, not the subagent.
 
-Call `orchestrator_capabilities` with `search: "neon"`, and pick the latest model id on the `antigravity` provider that contains `neon`, skipping any whose id or label marks it as an orchestrator.
-Return `SIMPLIFY skipped: no Neon model` when there is none.
+The simplifier is the first of these targets that runs, each with the same brief:
 
-Start Neon through T3 Code's `delegate_task`, with `role: "implementation"`, `mode: "async"`, `isolation: "worktree"`, and a new `clientRequestId`.
-Set `target` to `{providerInstanceId: "antigravity", model: <picked id>, options: {thought_level: "high"}}`.
-Set `title` to `full-send: Simplify <the SHA's first 7 characters>` and `task` to the brief below, since Neon gets no history.
-Follow the result's `next` field: end the turn without polling, and read the report from the completion notice.
+| Target | Provider | Search | Options |
+| --- | --- | --- | --- |
+| Neon | `antigravity` | `neon` | `{thought_level: "high"}` |
+| Opus on Antigravity | `antigravity` | `opus` | `{thought_level: "high"}` |
+| Opus on Claude | `claudeAgent` | `opus` | `{effort: "high"}` |
 
+Never run this pass on Sonnet or through the `cursor` provider.
+For each target, call `orchestrator_capabilities` with its search term, and pick the latest model id on its provider that contains the search term, as `../review-loop/models.md` defines latest.
 After every failure, run After the report steps 1 and 2 and clean up.
-When Neon fails with a credit, quota, usage-limit, or rate-limit error, or fails a second time, return `SIMPLIFY skipped: <the error>`.
+Move to the next target when `orchestrator_capabilities` offers no such model, when the target fails with a credit, quota, usage-limit, or rate-limit error, or when it fails a second time.
 When it fails for any other reason, start it once more.
+Return `SIMPLIFY skipped: <each target's error, or not offered>` only when no target is left.
+
+Start the target through T3 Code's `delegate_task`, with `role: "implementation"`, `mode: "async"`, `isolation: "worktree"`, and a new `clientRequestId`.
+Set `target` to `{providerInstanceId: <provider>, model: <picked id>, options: <options>}`.
+Set `title` to `full-send: Simplify <the SHA's first 7 characters>` and `task` to the brief below, since the simplifier gets no history.
+Follow the result's `next` field: end the turn without polling, and read the report from the completion notice.
+After a dispatch, every `SIMPLIFY` line this file returns, except `SIMPLIFY skipped`, ends with ` by <provider>/<picked id>`.
 
 ## The brief
 
@@ -49,14 +58,14 @@ When it fails for any other reason, start it once more.
 
 ## After the report
 
-1. When the shipping checkout's `git rev-parse HEAD`, `git branch --show-current`, or `git status --porcelain`, or the `git ls-remote` line, differs from the record, return `BLOCKED` naming what changed and Neon's worktree.
-2. Read Neon's `worktreePath` with `t3_thread_read`, and its head with `git -C "<worktreePath>" rev-parse HEAD`.
+1. When the shipping checkout's `git rev-parse HEAD`, `git branch --show-current`, or `git status --porcelain`, or the `git ls-remote` line, differs from the record, return `BLOCKED` naming what changed and the simplifier's worktree.
+2. Read the simplifier's `worktreePath` with `t3_thread_read`, and its head with `git -C "<worktreePath>" rev-parse HEAD`.
    When `worktreePath` is missing, `git worktree list` does not list it, or it is the shipping checkout, skip every step that reads it, and treat the head as the pinned SHA.
-   When Neon reported a commit, step 3 returns `SIMPLIFY discarded: worktree missing` in place of `SIMPLIFY no changes`.
+   When the simplifier reported a commit, step 3 returns `SIMPLIFY discarded: worktree missing` in place of `SIMPLIFY no changes`.
    Cleaning up means removing that worktree when `git -C "<worktreePath>" status --porcelain` prints nothing and `git -C "<worktreePath>" branch --show-current` prints a branch that starts with `t3/`.
    Run `git worktree remove "<worktreePath>"`, then `git branch -D "<that branch>"`, and otherwise keep it as the Worktrees section of `boundary.md` says.
 3. When the head is the pinned SHA, clean up and return `SIMPLIFY no changes`.
-4. When `git merge-base --is-ancestor "<pinned SHA>" "<head>"` fails, Neon's worktree is not clean, or `git diff --name-only "<pinned SHA>..<head>"` touches `.full-send/`, `.github/workflows/`, or any package manifest or lockfile, clean up and return `SIMPLIFY discarded: <reason>`.
+4. When `git merge-base --is-ancestor "<pinned SHA>" "<head>"` fails, the simplifier's worktree is not clean, or `git diff --name-only "<pinned SHA>..<head>"` touches `.full-send/`, `.github/workflows/`, or any package manifest or lockfile, clean up and return `SIMPLIFY discarded: <reason>`.
 5. Run `git merge --ff-only "<head>"` in the shipping checkout, and return `BLOCKED` with git's output and the head's full SHA when git refuses.
 6. Read `../prove/SKILL.md` and follow it with `base`, nothing to commit, skip drive, and the `verify` from the `PASS` line as the user's answer.
    Any failure of that command is a `FAIL`, including one that would send prove to re-detect `verify`.
@@ -64,5 +73,5 @@ When it fails for any other reason, start it once more.
    On `PASS`, clean up, and return `SIMPLIFY <head> <n> files` with prove's `PASS` line.
 
 Discarding means `git reset --keep "<pinned SHA>"` in the shipping checkout, and cleaning up.
-Before the reset, return `BLOCKED` when `git branch --show-current` differs from the record or `git rev-parse HEAD` is not Neon's head.
+Before the reset, return `BLOCKED` when `git branch --show-current` differs from the record or `git rev-parse HEAD` is not the simplifier's head.
 After the reset, return `BLOCKED` naming the paths when git refused the reset or `git status --porcelain` differs from the record.

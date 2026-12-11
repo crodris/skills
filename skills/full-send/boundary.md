@@ -43,8 +43,8 @@ Shipping covers these commands:
 - Reading the repository's other pull requests, and never changing one.
 - Creating and removing the detached worktree and log per commit that `../prove/verify-each.sh` makes under the system temp directory.
 - Creating and appending to the log of watched heads that `../babysit/watch.sh` keeps under the user's state directory.
-- Removing the worktree and `t3/*` branch of a Codex reviewer (`sol` or `astra`) or of Neon this run started, as `../review-loop/models.md` and `simplify.md` say.
-- Fast-forwarding the shipping branch to Neon's commit, and resetting it back to the pinned SHA, as `simplify.md` says.
+- Removing the worktree and `t3/*` branch of a Codex reviewer (`sol` or `astra`) or the simplifier this run started, as `../review-loop/models.md` and `simplify.md` say.
+- Fast-forwarding the shipping branch to the simplifier's commit, and resetting it to the pinned SHA, as `simplify.md` says.
 - Running `../review-loop/codex-usage.sh` (with a worktree path or `--current`) and recording only the line it prints on stdout, never opening, searching, or printing Codex's session logs any other way.
 
 Writing and deleting a temporary file this run made, outside the repository, is part of shipping when it holds a pull request body or a bot-thread reply.
