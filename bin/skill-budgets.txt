@@ -45,7 +45,7 @@ skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
 skills/scaffold/SKILL.md 1100
 skills/full-send/boundary.md 1230
-skills/full-send/simplify.md 984
+skills/full-send/simplify.md 1101
 skills/full-send/config.md 648
 skills/full-send/SKILL.md 1713
 skills/full-stop/SKILL.md 110
