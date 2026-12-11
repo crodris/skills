@@ -1,7 +1,7 @@
 # Word budgets read by bin/check-skill-size.sh. AGENTS.md says when to change them.
-skills/babysit/bots.md 1234
+skills/babysit/bots.md 1267
 skills/babysit/per-commit.md 243
-skills/babysit/SKILL.md 1902
+skills/babysit/SKILL.md 1919
 skills/council/SKILL.md 1080
 skills/council/quick.md 390
 skills/execute/agents.md 309
@@ -31,13 +31,13 @@ skills/file-pr/SKILL.md 1010
 skills/frontend-design-pipeline/directions.md 686
 skills/frontend-design-pipeline/SKILL.md 655
 skills/html-comms/SKILL.md 687
-skills/land/SKILL.md 1254
+skills/land/SKILL.md 1266
 skills/prove/drive.md 361
 skills/prove/SKILL.md 893
 skills/review-loop/before-push.md 457
 skills/review-loop/lanes.md 613
 skills/review-loop/models.md 980
-skills/review-loop/SKILL.md 1621
+skills/review-loop/SKILL.md 1671
 skills/review/SKILL.md 2110
 skills/review/ui.md 2580
 skills/rewrite/setup.md 1101

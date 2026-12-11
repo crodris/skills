@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.0.1
+version: 5.1.0
 ---
 
 # Review loop
@@ -53,6 +53,7 @@ Record one usage line per reviewer call in the ledger (`U<n> <role> (<model>) <s
 ## Severity
 
 Assign the severity from what the finding describes, not from a reviewer's label, and use `major` when it cannot be placed.
+Never downgrade a severity-labeling bot's own `Critical` or `Major` label (such as CodeRabbit on the current head) to merge past it: either fix it and get zero `Critical` and zero `Major` findings from that bot on a new head, or return `BLOCKED` naming the disputed bot finding for the user.
 Confirm the claim separately from placing the severity.
 
 > `critical`: security vulnerability, data loss, broken core invariant, or intended case wrong. `major`: real bug callers will hit within intent, broken or weakened test coverage, formal-spec or verify-skill drift, or unsafe one-way-door migration. `minor`: contained improvement or code smell that does not break behavior. `nit`: cosmetic style, wording, or naming preference, unreachable case, untouched code, or negligible cost.

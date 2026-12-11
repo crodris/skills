@@ -15,6 +15,8 @@
 # with the text of workflows.err, or prints the text of workflows.bad as the
 # listing, and of one workflow file prints that file, or fails with the text of
 # workflow-read.err.
+# `gh api graphql` of a pull request's review threads prints threads.json, else
+# one page with no threads, and threads.err makes it fail with that stderr text.
 # Each case checks the exit code and, where it matters, stdout or the gh call log.
 # WATCH_GRACE is 0 unless a case sets it, so a case settles on its first poll.
 # A poll-delay file holds the seconds every `gh api graphql` call sleeps first.
@@ -43,7 +45,7 @@ printf '%s\n' "$*" >> "$FIXTURES/gh.log"
 if [ "$1 $2" = "pr comment" ] && [ -e "$FIXTURES/comment.err" ]; then cat "$FIXTURES/comment.err" >&2; exit 1; fi
 if [ "$1 $2" = "api --paginate" ]; then
   if [ -e "$FIXTURES/pr-comments.err" ]; then cat "$FIXTURES/pr-comments.err" >&2; exit 1; fi
-  case $3 in */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
+  case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
   if [ -e "$FIXTURES/$f" ]; then cat "$FIXTURES/$f"; else echo '[]'; fi
   exit 0
 fi
@@ -73,6 +75,12 @@ if [ "$1" = api ]; then
   esac
 fi
 [ "$1 $2" = "api graphql" ] || exit 0
+case "$*" in *reviewThreads*)
+  if [ -e "$FIXTURES/threads.err" ]; then cat "$FIXTURES/threads.err" >&2; exit 1; fi
+  if [ -e "$FIXTURES/threads.json" ]; then cat "$FIXTURES/threads.json"; else
+    echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'; fi
+  exit 0 ;;
+esac
 [ ! -e "$FIXTURES/poll-delay" ] || sleep "$(cat "$FIXTURES/poll-delay")"
 n=$(( $(cat "$FIXTURES/polls" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$FIXTURES/polls"
@@ -118,6 +126,7 @@ case_dir() { dir=$(mktemp -d "$tmp/case.XXXX"); }
 
 # finding <file> <login> <label line>: one comment or review by <login> whose body opens with <label line>.
 finding() { jq -n --arg l "$2" --arg b "$3" '[{user: {login: $l}, body: ($b + "\n\n**Fix the thing.**")}]' > "$dir/$1"; }
+CR_CRIT='**<picture><img src="x.svg" alt=""></picture> Critical** · **Security**'
 CR_MAJOR='**<picture><img src="x.svg" alt=""></picture> Major** · **Functional Correctness**'
 CR_MINOR='**<picture><img src="x.svg" alt=""></picture> Minor** · **Functional Correctness**'
 
@@ -1006,5 +1015,145 @@ SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
 WATCH_GRACE=60 run 7 $SHA --repo o/r --interval 0 --deadline 1 --no-grace
 expect_exit "--no-grace still waits when pull request CI has no checks registered" 4
 expect_in "--no-grace prints no checks registered" out "no checks registered"
+
+# --require-clean-bots blocks when an own_severity bot (CodeRabbit) reported Critical or Major on <head-sha>.
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $s, body: ($b + "\n\nFix this.")}]' > "$dir/pr-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Major inline comment on head SHA" 9
+expect_in "--require-clean-bots names coderabbit on exit 9" out "bot-findings: coderabbit reported Critical or Major findings"
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_CRIT" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, body: ($b + "\n\nFix this.")}]' > "$dir/pr-reviews.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Critical review on head SHA" 9
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ("<!-- coderabbit-collapsed-overflow:v1:" + $s + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on CodeRabbit Major overflow comment on head SHA" 9
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ($b + "\n\nReview for `" + $s[0:7] + "`.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on a CodeRabbit Major comment that names the head's short SHA" 9
+
+case_dir
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ("<!-- coderabbit-collapsed-overflow:v1:" + $o + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots passes a CodeRabbit Major overflow comment for an older SHA" 0
+
+case_dir
+jq -n --arg old "$OLD" --arg cur "$SHA" --arg maj "$CR_MAJOR" --arg min "$CR_MINOR" \
+  '[{user: {login: "coderabbitai[bot]"}, commit_id: $old, body: ($maj + "\n\nOld.")}, {user: {login: "coderabbitai[bot]"}, commit_id: $cur, body: ($min + "\n\nMinor.")}]' > "$dir/pr-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots passes when only older SHA had Major and head SHA has Minor" 0
+
+# GitHub moves commit_id to the head for a comment whose line still exists, so a Major
+# posted on an older head blocks only while its review thread is open.
+# thread <id> <resolved>: one thread page whose first comment is <id>.
+thread() { jq -nc --argjson id "$1" --argjson r "$2" '{data: {repository: {pullRequest: {reviewThreads: {nodes: [{isResolved: $r, comments: {nodes: [{databaseId: $id}]}}]}}}}}'; }
+# moved_major <original_commit_id>: CodeRabbit comment 101 now on the head, posted on <original_commit_id>.
+moved_major() { jq -n --arg s "$SHA" --arg o "$1" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, body: ($b + "\n\nFixed later.")}]' > "$dir/pr-comments.json"; }
+clean_bots() { run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots; }
+
+case_dir
+moved_major "$OLD"
+thread 101 true > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots passes a Major posted on an older head whose thread is resolved" 0
+
+case_dir
+moved_major "$OLD"
+thread 101 false > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 9 on the same Major while its thread is unresolved" 9
+expect_in "--require-clean-bots names coderabbit for an unresolved thread" out "bot-findings: coderabbit reported Critical or Major findings"
+
+case_dir
+moved_major "$SHA"
+thread 101 true > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 9 on a Major posted on the head even when its thread is resolved" 9
+
+case_dir
+moved_major "$OLD"
+echo "HTTP 502" > "$dir/threads.err"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 5 when the review threads cannot be read" 5
+expect_in "the failed thread read prints its stderr" out "reading coderabbit review threads failed: HTTP 502"
+
+case_dir
+moved_major "$OLD"
+echo '{"data": null}' > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 5 when the answer has no threads" 5
+
+case_dir
+moved_major "$OLD"
+: > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 5 when the answer is empty" 5
+
+case_dir
+moved_major "$OLD"
+{ thread 101 true; thread 999 false; } > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots ignores an open thread that starts with another comment" 0
+
+case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{id: 102, in_reply_to_id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $s, body: ($b + "\n\nStill applies.")}]' > "$dir/pr-comments.json"
+thread 101 true > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots ignores a reply posted on the head, since a reply is never the finding" 0
+
+case_dir
+moved_major "$OLD"
+thread 999 true > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots exits 5 when the answer has no thread for the finding" 5
+
+case_dir
+jq -n --arg s "$SHA" --arg o "$OLD" --arg b "$CR_MAJOR" '[{id: 102, in_reply_to_id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, body: ($b + "\n\nStill applies.")}]' > "$dir/pr-comments.json"
+echo "HTTP 502" > "$dir/threads.err"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots reads no review threads for a reply" 0
+
+case_dir
+moved_major "$OLD"
+{ thread 999 true; thread 101 false; } > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots reads a thread on a later page" 9
+
+case_dir
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $o, original_commit_id: $o, body: ($b + "\n\nOutdated.")}]' > "$dir/pr-comments.json"
+thread 101 false > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots ignores an open Major whose comment is not on the head" 0
+
+case_dir
+jq -n --arg s "$SHA" --arg o "$OLD" --arg b "$CR_MINOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, body: ($b + "\n\nSmall.")}]' > "$dir/pr-comments.json"
+echo "HTTP 502" > "$dir/threads.err"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots reads no review threads for a Minor" 0
 
 [ "$failures" = 0 ]

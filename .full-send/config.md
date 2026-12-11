@@ -12,5 +12,5 @@ verify: bin/test-watch.sh && bin/test-guard.sh && bin/test-settle-branch.sh && b
 base: main
 release: none
 post-merge: none
-merge-method: rebase   # asked
+merge-method: squash   # asked
 ```

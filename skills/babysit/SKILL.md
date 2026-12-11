@@ -1,7 +1,7 @@
 ---
 name: babysit
 description: Watches one pull request until it is ready to merge, running CI, review bots, and review-loop on unreviewed heads or post-push fixes, pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
-version: 5.0.1
+version: 5.1.0
 ---
 
 # Babysit
@@ -118,11 +118,12 @@ Return on a pass that pushed nothing and that `review-loop` returned `CLEAN` for
    6. Start another pass on the pushed head, since CI and every-push bots have not read it, and return from that pass's Result instead.
 2. With `merge-method: rebase` and more than one commit in `origin/$base..HEAD`, follow `per-commit.md` in this skill's directory.
 3. Check the pull request once more for a table bot that `bots.md` counts as present and no pass waited on, and run a pass for it as `bots.md` says when one shows up.
-4. Run watch.sh with no `--bot` on the current head, passing `--no-grace` only when watch.sh in step 2 already settled with its full grace window (or required checks) on that exact SHA.
+4. Run watch.sh with no `--bot` and with `--require-clean-bots` on the current head, passing `--no-grace` only when watch.sh in step 2 already settled with its full grace window (or required checks) on that exact SHA.
    Exit 0 goes on.
    Exit 1 goes back to triage.
    Exit 4 runs it again as the exit table says.
    Exit 8 makes the base update, pushes as Each pass step 7 does, then runs another pass.
+   Exit 9 returns `BLOCKED` naming the open Critical or Major findings on that head.
    Any other exit is `BLOCKED`.
    Result starts its own count of 3 for these exit 4 reruns.
 5. Re-read the pull request, and return `BLOCKED` unless it is open, targets `base`, and its head is the current head.
