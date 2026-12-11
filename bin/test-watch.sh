@@ -1037,6 +1037,18 @@ run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
 expect_exit "--require-clean-bots exits 9 on CodeRabbit Major overflow comment on head SHA" 9
 
 case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ($b + "\n\nReview for `" + $s[0:7] + "`.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots exits 9 on a CodeRabbit Major comment that names the head's short SHA" 9
+
+case_dir
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ("<!-- coderabbit-collapsed-overflow:v1:" + $o + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots passes a CodeRabbit Major overflow comment for an older SHA" 0
+
+case_dir
 jq -n --arg old "$OLD" --arg cur "$SHA" --arg maj "$CR_MAJOR" --arg min "$CR_MINOR" \
   '[{user: {login: "coderabbitai[bot]"}, commit_id: $old, body: ($maj + "\n\nOld.")}, {user: {login: "coderabbitai[bot]"}, commit_id: $cur, body: ($min + "\n\nMinor.")}]' > "$dir/pr-comments.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
