@@ -60,7 +60,7 @@ Each one ends with a result line that the next one reads.
 Before it reviews and pushes a non-trivial code change (over 40 code lines, outside `light-paths`, and unless `simplify: none` is set), `full-send` runs a behavior-preserving simplify pass through T3 Code, in a worktree of its own.
 It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
 The branch keeps the simplifier's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
-The run section's `SIMPLIFY` line names the model that ran.
+Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 
 Before pushing, `review-loop` routes the diff by risk tier: Small / light changes run `sol` (medium), Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
