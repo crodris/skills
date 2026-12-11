@@ -381,6 +381,7 @@ check_clean_bots() {
           if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
             (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
             and .original_commit_id == $s
+            and .in_reply_to_id == null
             and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
             finish bot-findings "$bot reported Critical or Major findings on $sha7"
           fi

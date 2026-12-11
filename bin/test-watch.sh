@@ -1115,6 +1115,13 @@ clean_bots
 expect_exit "--require-clean-bots ignores an open thread that starts with another comment" 0
 
 case_dir
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{id: 102, in_reply_to_id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $s, body: ($b + "\n\nStill applies.")}]' > "$dir/pr-comments.json"
+thread 101 true > "$dir/threads.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "--require-clean-bots ignores a reply posted on the head, since a reply is never the finding" 0
+
+case_dir
 moved_major "$OLD"
 thread 999 true > "$dir/threads.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
