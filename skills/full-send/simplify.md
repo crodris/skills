@@ -1,7 +1,7 @@
 # Simplify pass
 
 Read by step 2 of `SKILL.md`, with `base`, `$branch`, what changed and why, and the `verify` that the last `PASS` line from prove names.
-The simplifier, picked by the chain in Dispatch, makes the branch's changes as simple, lean, and fast as it can without changing observable behavior, and gives a reason for each change.
+The simplifier that Dispatch picks makes the branch's changes as simple, lean, and fast as it can without changing observable behavior, and gives a reason for each change.
 It commits in a worktree of its own, and the shipping branch fast-forwards to that commit.
 `prove` then keeps the commit only when `verify` passes with no fixes and no forbidden path changed, so a regression is discarded, not repaired.
 The review loop then reads the simplified branch like any other change.
@@ -24,17 +24,17 @@ The simplifier is the first of these targets that runs, each with the same brief
 | Opus on Claude | `claudeAgent` | `opus` | `{effort: "high"}` |
 
 Never run this pass on Sonnet or through the `cursor` provider.
-For each target, call `orchestrator_capabilities` with its search term, and pick the latest model id on its provider, as `../review-loop/models.md` defines latest.
+For each target, call `orchestrator_capabilities` with its search term, and pick the latest model id on its provider that contains the search term, as `../review-loop/models.md` defines latest.
 After every failure, run After the report steps 1 and 2 and clean up.
 Move to the next target when `orchestrator_capabilities` offers no such model, when the target fails with a credit, quota, usage-limit, or rate-limit error, or when it fails a second time.
 When it fails for any other reason, start it once more.
-Return `SIMPLIFY skipped: <each target's error>` only when all three targets fail.
+Return `SIMPLIFY skipped: <each target's error, or not offered>` only when no target is left.
 
 Start the target through T3 Code's `delegate_task`, with `role: "implementation"`, `mode: "async"`, `isolation: "worktree"`, and a new `clientRequestId`.
 Set `target` to `{providerInstanceId: <provider>, model: <picked id>, options: <options>}`.
 Set `title` to `full-send: Simplify <the SHA's first 7 characters>` and `task` to the brief below, since the simplifier gets no history.
 Follow the result's `next` field: end the turn without polling, and read the report from the completion notice.
-After a dispatch, every `SIMPLIFY` line this file returns, except `SIMPLIFY skipped`, ends with ` by <provider>/<picked id>`, naming the target that ran.
+After a dispatch, every `SIMPLIFY` line this file returns, except `SIMPLIFY skipped`, ends with ` by <provider>/<picked id>`.
 
 ## The brief
 
