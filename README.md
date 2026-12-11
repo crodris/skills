@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.1.0)
+### full-send (v5.2.0)
 
 Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
 Each one ends with a result line that the next one reads.
@@ -57,9 +57,11 @@ Each one ends with a result line that the next one reads.
 | `review-loop` | Reviews with a risk-tiered unified brief (intent, callers, conventions, tests, formal and verify-skill drift, and security), triages findings into a ledger, and fixes blocking issues in one batch | run one review-and-fix pass |
 | `land` | Checks the merge gate, merges with the repository's merge method, watches the release, and cleans up | land a ready pull request |
 
-Before it reviews and pushes a non-trivial code change (over 40 code lines, outside `light-paths`, and unless `simplify: none` is set), `full-send` has Gemini Neon, run through T3 Code's Antigravity provider in a worktree of its own, run a behavior-preserving simplify pass.
-The branch keeps Neon's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
-Outside T3 Code, or when Neon is unavailable, the pass is skipped.
+Before it reviews and pushes a non-trivial code change (over 40 code lines, outside `light-paths`, and unless `simplify: none` is set), `full-send` runs a behavior-preserving simplify pass through T3 Code, in a worktree of its own.
+It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
+The branch keeps the simplifier's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
+The run section's `SIMPLIFY` line names the model that ran.
+Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 
 Before pushing, `review-loop` routes the diff by risk tier: Small / light changes run `sol` (medium), Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
 Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).

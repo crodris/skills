@@ -24,7 +24,7 @@ run() {
 
 fail=0
 check() {
-  if printf '%s' "$2" | grep -q "$3"; then echo "ok: $1"; else echo "FAIL: $1"; printf '%s\n' "$2"; fail=1; fi
+  if grep -q "$3" <<<"$2"; then echo "ok: $1"; else echo "FAIL: $1"; printf '%s\n' "$2"; fail=1; fi
 }
 
 check "over threshold, all suppressed passes" "$(run 1 0)" "PASS: all scanned skills are clean"

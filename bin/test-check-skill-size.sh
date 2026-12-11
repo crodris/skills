@@ -23,7 +23,7 @@ expect() {
   if out=$("$dir/bin/check-skill-size.sh" 2>&1); then got=0; else got=1; fi
   if [ "$got" != "$want" ]; then
     echo "FAIL: $name (exit $got, want $want)"; failures=$((failures + 1))
-  elif [ -n "$text" ] && ! printf '%s' "$out" | grep -qF "$text"; then
+  elif [ -n "$text" ] && ! grep -qF "$text" <<<"$out"; then
     echo "FAIL: $name (output lacks: $text)"; failures=$((failures + 1))
   else
     echo "ok: $name"
@@ -75,7 +75,7 @@ expect "a file that is not UTF-8 fails with only that problem" 1 "$dir" "skills/
 dir=$(scratch)
 printf '\xff\xfe\n' > "$dir/skills/demo/SKILL.md"
 out=$("$dir/bin/check-skill-size.sh" 2>&1 || true)
-if printf '%s' "$out" | grep -q "has a budget but no file"; then
+if grep -q "has a budget but no file" <<<"$out"; then
   echo "FAIL: a file that is not UTF-8 is still counted as present"; failures=$((failures + 1))
 else
   echo "ok: a file that is not UTF-8 is still counted as present"
