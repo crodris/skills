@@ -123,7 +123,7 @@ Return on a pass that pushed nothing and that `review-loop` returned `CLEAN` for
    Exit 1 goes back to triage.
    Exit 4 runs it again as the exit table says.
    Exit 8 makes the base update, pushes as Each pass step 7 does, then runs another pass.
-   Exit 9 returns `BLOCKED` naming the bot's Critical or Major findings on that head.
+   Exit 9 returns `BLOCKED` naming the open Critical or Major findings on that head.
    Any other exit is `BLOCKED`.
    Result starts its own count of 3 for these exit 4 reruns.
 5. Re-read the pull request, and return `BLOCKED` unless it is open, targets `base`, and its head is the current head.

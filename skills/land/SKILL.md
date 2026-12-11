@@ -37,7 +37,7 @@ Merge only when every item holds, and return `BLOCKED <item>` on the first that 
 4. Read `mergeable` and `mergeStateStatus` with `gh pr view <n> --json mergeable,mergeStateStatus`.
    While `mergeable` is `UNKNOWN`, re-read it up to 5 times, 10 seconds apart, before deciding.
    `mergeable` is `MERGEABLE` and `mergeStateStatus` is neither `BLOCKED` nor `DIRTY`, since green checks and a blocked merge button are separate facts.
-5. The ledger in the run section has no open confirmed critical or major, no open blocking finding, and zero `Critical` or `Major` findings from any `own_severity` bot on `<sha>`.
+5. The ledger in the run section has no open confirmed critical or major, no open blocking finding, and zero open `Critical` or `Major` `own_severity` bot findings on `<sha>`.
    A run section with neither finding lines nor `Ledger: none` fails this item, whatever usage lines it holds.
 6. On a direct land request with no `PASS` line in the run section, return `BLOCKED proof` and say to run `full-send` on the pull request first, since `full-send` records the `PASS` line.
 7. The proof covers the diff.
