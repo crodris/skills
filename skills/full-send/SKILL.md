@@ -1,7 +1,7 @@
 ---
 name: full-send
-description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, and `full-stop` runs it in hold mode for a green pull request without the merge. Not for a single commit or a release cut from an already-merged main.
-version: 5.2.0
+description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, `full-stop` runs it in hold mode for a green pull request without the merge, and `quick-send` runs it in quick mode, pushing a small reviewed change straight to the base with no pull request. Not for a single commit or a release cut from an already-merged main.
+version: 5.3.0
 ---
 
 # Full Send
@@ -31,7 +31,7 @@ The `keep-model` argument keeps the current model, so pass it when calling this 
 2. Resolve `base`: a named pull request's base, else `base` in `.full-send/config.md`, else the remote's default branch.
    Validate it with `git check-ref-format --branch` before any command uses it, and stop when it fails.
    Never replace a configured `base` with the default, and stop and ask when the base no longer exists on the remote.
-3. Settle the mode: a run that `full-stop` started, or a request that says not to merge, such as "get it green" or "don't merge", is hold mode, and every other run is merge mode.
+3. Settle the mode: a run that `quick-send` started is quick mode, which follows `quick.md` in this skill's directory, a run that `full-stop` started, or a request that says not to merge, such as "get it green" or "don't merge", is hold mode, and every other run is merge mode.
 4. Resolve every slot in `config.md`'s table: `verify` by the Resolve verify section of `../prove/SKILL.md`, and in merge mode `merge-method` by the Merge method section of `../land/SKILL.md`.
 5. Ask the user once, with AskUserQuestion, covering every slot still unresolved, with the detected candidates verbatim as options.
    First offer to reuse a `.full-send/config.md` that another local branch or worktree already carries.
@@ -69,6 +69,8 @@ After cases 3 to 6:
 5. For case 6, go to Call the skills step 2 with the `PASS` line in the run section.
 
 ## Call the skills in order
+
+In quick mode, follow steps 1 and 2, then `quick.md` in place of steps 3 to 6.
 
 1. Read `../prove/SKILL.md` and follow it with `base`, what changed and why, a commit message, and skip drive (since step 3 runs the drive once after simplify and review settle).
    On `FAIL`, stop and push nothing.
