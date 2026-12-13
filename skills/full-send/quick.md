@@ -20,6 +20,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
 1. Record `git rev-parse "refs/remotes/origin/$base"` as the reviewed base.
    Follow `../review-loop/before-push.md` as Call the skills step 3 says, with no open pull request and pass kind `first`.
    On `BLOCKED`, stop and push nothing.
+   When it returns a head that no reviewer read, such as after Round 1's minor fixes, run one more round on that head with pass kind `fixes`, since the review gate needs a record for the pushed commit.
 2. Stop and push nothing when any of these holds, and tell the user why and that `full-send` ships the branch through a pull request:
    - The risk tier is not Small / light.
    - The ledger holds an open critical or major finding.
