@@ -1,13 +1,13 @@
 ---
 name: babysit
 description: Watches one pull request until it is ready to merge, running CI, review bots, and review-loop on unreviewed heads or post-push fixes, pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
-version: 5.2.0
+version: 5.3.0
 ---
 
 # Babysit
 
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
-When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
+When `../full-send/boundary.md` itself is missing, stop and tell the user to install every full-send skill from `crodris/skills`.
 
 When started directly, follow the Model section of `../full-send/SKILL.md` first.
 

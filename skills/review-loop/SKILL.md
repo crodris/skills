@@ -1,13 +1,13 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.2.0
+version: 5.3.0
 ---
 
 # Review loop
 
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
-When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
+When `../full-send/boundary.md` itself is missing, stop and tell the user to install every full-send skill from `crodris/skills`.
 
 Inputs: the pull request (if open), the pinned head SHA, `base`, what changed and why (including any intent packet), the pass kind (`first`, `fixes`, `base merge`, `base rebase`), the merge method, whether the branch is exclusively this run's, the ledger so far from the run section that `../file-pr/SKILL.md` defines, and the rounds or pushes so far.
 

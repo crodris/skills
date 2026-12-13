@@ -15,7 +15,7 @@ The installer lists every skill, so take only the ones you want.
 `scaffold` reads its contract files from `execute`, and `execute` opens its pull requests through `file-pr` from the full-send plugin, so take all three.
 Upgrading from Fathom 2, delete the old `fathom-shared` directory from your skills folder, since its files now live in `execute`.
 Upgrading from the `ship` plugin, remove `ship` (`/plugin uninstall ship` or `npx skills@latest remove ship`), install `full-send`, and rename each repository's `.ship/` folder to `.full-send/` and any repository-owned `.claude/skills/ship/`, `.agents/skills/ship/`, or `.kiro/skills/ship/` folder to `full-send/`.
-The full-send skills need each other, so take all seven: `full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`.
+The full-send skills need each other, so take all eight: `full-send`, `full-stop`, `quick-send`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`.
 
 On Claude Code, every skill also installs as a plugin, and so does the fathom-progress mod.
 Each single-skill plugin below installs as `<name>@crodris`.
@@ -42,15 +42,16 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.2.0)
+### full-send (v5.3.0)
 
-Seven skills that carry the current branch to a merged release, or with `full-stop` to a green pull request.
+Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
 
 | Skill | Does | Runs on its own when you ask to |
 | --- | --- | --- |
 | `full-send` | Settles the mode and the branch, calls the others in order, and reports | full send |
 | `full-stop` | Runs `full-send` in hold mode, disabling auto-merge before any push and stopping at a green pull request for you to merge | full stop |
+| `quick-send` | Runs `full-send` in quick mode: verify, simplify, and review a Small / light change, then push it straight to the base with no pull request, so no review bot runs | quick send |
 | `prove` | Runs the project's own verify gates until clean, checks regression test coverage, and commits when the caller asks it to | prove or verify a change |
 | `file-pr` | Opens or updates the pull request, with its title, body, secrets check, and REST fallback | file a pull request |
 | `babysit` | Watches CI, review bots, and human comments, runs delta review on post-push fixes, and keeps the branch current with its base | babysit, watch, or monitor a pull request |
@@ -70,9 +71,12 @@ The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=sol
 When `drive` is set and the diff changes runtime behavior, the drive runs once after `simplify` and review settle right before pushing, and re-runs after a push only if a post-push fix changes runtime behavior.
 With `merge-method: rebase`, `fixup!` commits created before the push are folded before pushing so CI and bots run once.
 Each run section lists every reviewer call's usage: Claude tokens, and for Codex (`sol` or `astra`) the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
-`full-send`, `full-stop`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code (passing a short intent and proof packet), or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
+`full-send`, `full-stop`, `quick-send`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code (passing a short intent and proof packet), or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request (disabling auto-merge and dequeuing before any push).
+`quick-send` stops before the push when the branch has an open pull request, when review-loop rates the change above Small / light or leaves a critical or major finding open, or when nothing exercised a changed behavior.
+Otherwise it squashes the change (with `merge-method: squash`), pushes it to the base without force, and watches the base pipeline.
+Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that moves the base to a commit no review-loop reviewer read, unless the push changes only Markdown files.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.
 `babysit` never auto-resolves human review threads, and when a review bot is rate limited, out of credits, or silent, it goes on without the bot on a low-risk pull request and runs a stand-in review on a high-risk one.
 The skills need a git remote, an authenticated GitHub CLI, and `jq`.

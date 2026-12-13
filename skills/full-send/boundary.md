@@ -15,18 +15,19 @@ Every other skill in this family points to this section and does not restate the
 
 ## Missing skills
 
-The family is `full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`, installed side by side.
-When a sibling a skill reads is missing, stop and give the install command `npx skills@latest add crodris/skills -s full-send full-stop prove file-pr babysit review-loop land`, adding `-g` for a global install, or `/plugin install full-send@crodris` for a Claude Code plugin install.
+The family is `full-send`, `full-stop`, `quick-send`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`, installed side by side.
+When a sibling a skill reads is missing, stop and give the install command `npx skills@latest add crodris/skills -s full-send full-stop quick-send prove file-pr babysit review-loop land`, adding `-g` for a global install, or `/plugin install full-send@crodris` for a Claude Code plugin install.
 
 ## Authority
 
 Invoking `full-send` or `full-stop` approves committing, pushing, and opening a pull request for the branch it ships, overriding an ask-before-commit project rule for that branch only.
 It also approves running the project's local non-destructive test, verify, and drive commands (including local app or browser checks) inside Command shape, overriding an ask-before-testing project rule for that run only.
 In merge mode it also approves merging that pull request once its gates are green.
+Invoking `quick-send` approves committing the shipping branch and pushing its reviewed head straight to the base, as `quick.md` says, in place of the pull request.
 A hold-mode run never merges, including one that full-send's Precedence section hands to a repository's own full-send skill.
 A direct request to `prove`, `file-pr`, `babysit`, `review-loop`, or `land` approves what that skill does to the branch and pull request it names, and nothing more.
 Push, merge, or reset only the shipping branch and its own pull request.
-The two exceptions are local and on the base branch: `full-send`'s reset of the local base to its upstream when it moves work off it, and `land`'s fast-forward of it during cleanup.
+The exceptions are on the base branch: `quick.md`'s push of the reviewed head, `full-send`'s reset of the local base to its upstream when it moves work off it, and the fast-forward of it that `land` or `quick.md` does during cleanup.
 Force-push only a branch exclusively this run's, with `--force-with-lease`, and never rewrite merged history.
 A failing gate is a stop-and-report: never disable, skip, or weaken it.
 
@@ -35,9 +36,9 @@ A failing gate is a stop-and-report: never disable, skip, or weaken it.
 Every command a skill in this family runs, whoever resolved it, looks like building, linting, type checking, testing, reviewing, or tidying this project inside its working tree, or like shipping it.
 Shipping covers these commands:
 
-- Fetching, committing, and pushing the shipping branch.
+- Fetching, committing, and pushing the shipping branch, and in quick mode pushing its reviewed head to the base.
 - Creating and removing the worktrees that `full-send` case 1, `babysit` Start, and `settle-branch.sh` make.
-- The worktree removal, the base fast-forward, and the branch deletion that `cleanup.sh` does.
+- The worktree removal, the base fast-forward, and the branch deletion that `cleanup.sh` or `quick.md` does.
 - Opening, reading, commenting on, editing, and merging the run's own pull request.
 - Resolving the run's review threads, polling its pull request, and rerunning its checks.
 - Reading the repository's other pull requests, and never changing one.

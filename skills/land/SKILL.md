@@ -1,13 +1,13 @@
 ---
 name: land
 description: Merges a pull request that babysit reported ready, after a merge gate, with the repository's merge method, then watches the release run and cleans up what the full-send run created. Read by full-send in merge mode; use when the user asks to land a ready pull request.
-version: 5.2.0
+version: 5.3.0
 ---
 
 # Land
 
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
-When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
+When `../full-send/boundary.md` itself is missing, stop and tell the user to install every full-send skill from `crodris/skills`.
 
 Inputs: the pull request, the SHA babysit returned with `READY`, the branch, `base`, whether `babysit` already watched that SHA in this run, and the worktree full-send created, if any.
 

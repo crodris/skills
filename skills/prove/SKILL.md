@@ -1,13 +1,13 @@
 ---
 name: prove
 description: Runs the repository's own verify gates on the working tree until they pass, commits when the caller asks it to, and prints a one-line proof. Use when the user asks to verify or prove a change before pushing it.
-version: 5.2.0
+version: 5.3.0
 ---
 
 # Prove
 
 Read `../full-send/boundary.md` and `../full-send/config.md` first, and stop as boundary.md's Missing skills section says when a sibling is missing.
-When `../full-send/boundary.md` itself is missing, stop and tell the user to install the full-send skills (`full-send`, `full-stop`, `prove`, `file-pr`, `babysit`, `review-loop`, and `land`) from `crodris/skills`.
+When `../full-send/boundary.md` itself is missing, stop and tell the user to install every full-send skill from `crodris/skills`.
 
 Inputs: `base`, what changed and why, how to commit (a message, the branch commit each fix corrects, or nothing to commit), and whether to skip the drive.
 
