@@ -11,12 +11,14 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
   Tell the user to run `full-send` on that pull request.
 - Stop when `base` holds a character other than a letter, a digit, `.`, `_`, `/`, or `-`, since the push writes it into a command literally.
 - Stop unless `git remote get-url --push --all origin` prints exactly what `git remote get-url origin` prints, so the push reaches the repository the run reads.
+- Stop unless `git config --type=bool --get push.followTags` prints nothing or `false`, since the push would also send local tags.
 - Write no `.full-send/config.md`, and use an answer for this run only, since a change that holds that file is never Small / light.
 - Never ask about `merge-method`.
 
 ## Steps
 
-1. Follow `../review-loop/before-push.md` as Call the skills step 3 says, with no open pull request and pass kind `first`.
+1. Record `git rev-parse "refs/remotes/origin/$base"` as the reviewed base.
+   Follow `../review-loop/before-push.md` as Call the skills step 3 says, with no open pull request and pass kind `first`.
    On `BLOCKED`, stop and push nothing.
 2. Stop and push nothing when any of these holds, and tell the user why and that `full-send` ships the branch through a pull request:
    - The risk tier is not Small / light.
@@ -29,12 +31,13 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
 4. Stop unless `git rev-parse HEAD` is the reviewed head that step 1 returned.
    When `merge-method` resolves to `squash` without a question, as the Merge method section of `../land/SKILL.md` says, soft reset to `origin/$base` and commit once.
    Title the commit in the style of the repository log, with each old commit subject in the body.
-   Stop unless `git diff --quiet <reviewed head> HEAD` passes, so the pushed tree is the reviewed one.
-5. When `release` is not `none`, first run `bash <skill directory>/../land/release-watch.sh <SHA of origin/base> --repo <owner/name> --base "$base" --start-timeout 30`.
-   Run it again while it exits 4, for up to 60 minutes, since a release must not overlap the push.
-   Stop when that time runs out, or on exit 2 or 5.
-   Push with `git push origin "<full SHA of HEAD>:refs/heads/<base>"`, as its own command.
-   Write the SHA and the base name literally, never through a variable, since the review gate reads the push by a dry run.
+   Record the full SHA of `HEAD` as the candidate.
+   Stop unless `git diff --quiet <reviewed head> <candidate>` passes, so the pushed tree is the reviewed one.
+5. When `release` is not `none`, first wait until `gh run list --repo <owner/name> --branch "$base" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length'` prints `0`, since a release must not overlap the push.
+   Run it every 30 seconds for up to 60 minutes, and stop when that time runs out or the command fails.
+   Fetch the base again, and stop when `git merge-base --is-ancestor <reviewed base> "origin/$base"` fails, since the push would restore commits someone removed from the base.
+   Push with `git push origin "<candidate>:refs/heads/<base>"`, as its own command.
+   Write the candidate SHA and the base name literally, never through a variable, since the review gate reads the push by a dry run.
    Never force the push.
    When git rejects it because the base moved, go back to step 3, and stop on any other rejection.
 6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit.

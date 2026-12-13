@@ -36,7 +36,7 @@ The `keep-model` argument keeps the current model, so pass it when calling this 
 4. Resolve every slot in `config.md`'s table: `verify` by the Resolve verify section of `../prove/SKILL.md`, and in merge mode `merge-method` by the Merge method section of `../land/SKILL.md`.
 5. Ask the user once, with AskUserQuestion, covering every slot still unresolved, with the detected candidates verbatim as options.
    First offer to reuse a `.full-send/config.md` that another local branch or worktree already carries.
-   Say the answers will be saved to `.full-send/config.md`, and hold them until Settle the branch writes them, since `config.md` allows the write only once there is work to ship.
+   Outside quick mode, say the answers will be saved to `.full-send/config.md`, and hold them until Settle the branch writes them, since `config.md` allows the write only once there is work to ship.
    Never ask about a slot again in the run: a slot still unresolved takes its absent default and is reported.
    The safety stops are not slot questions and always fire.
 
@@ -46,6 +46,7 @@ Fetch the base as the Fetching the base section of `boundary.md` says.
 Then take the first case that matches the checkout, reading `git status --porcelain`, `git rev-parse --abbrev-ref @{u}` (which fails with no upstream), `git rev-list --count @{u}..HEAD`, `git rev-list --count "origin/$base..HEAD"` for commits ahead of the base, and `gh pr list --head <branch> --base <base> --state open --json number,isCrossRepository` (ignoring fork results) for an open pull request.
 With no upstream, the count of commits ahead of the upstream is unavailable, so the cases read it as the commits ahead of `origin/$base`.
 Writing the config means writing `.full-send/config.md` from the held answers as `config.md` says, and dropping the answers means writing nothing.
+In quick mode, writing the config also writes nothing, as `quick.md` says.
 
 1. The user names a pull request other than the current branch's: stop when its head lives on a fork.
    Validate its head branch with `git check-ref-format --branch` before any command uses it, and stop when that fails.
