@@ -50,6 +50,6 @@ skills/full-send/config.md 648
 skills/full-send/SKILL.md 1801
 skills/full-stop/SKILL.md 102
 skills/quick-send/SKILL.md 95
-skills/full-send/quick.md 878
+skills/full-send/quick.md 887
 skills/verification-audit/SKILL.md 942
 skills/worktree-setup/SKILL.md 272

@@ -41,7 +41,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    Write both SHAs and the base name literally, never through a variable, since the review gate reads the push by a dry run.
    Never use `--force` or a `+` refspec, and never leave out the lease value.
    When git rejects the push, fetch the base again.
-   Go back to step 3 when `origin/$base` differs from the reviewed base and still contains it, and stop otherwise.
+   Repeat from step 1 when `origin/$base` differs from the reviewed base and still contains it, and stop otherwise.
 6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit.
    When it fails, report the failed run and that the base is red, and offer the fix as a new quick send.
    Never revert or force-push the base.
@@ -50,12 +50,12 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    - In the worktree that holds `$base`, update it to `origin/$base` without creating a merge commit.
      When none holds it, run `git switch "$base"` first in the checkout that holds `$branch`.
      Report a refusal and go on.
-   - When `post-merge` names a command, run it in the worktree that holds `$base`, only when that worktree is at `origin/$base` with no uncommitted tracked changes.
-     Report a nonzero exit in the cleanup result, and when the command did not run, report it as skipped and why.
    - Fetch the base again.
      When `git merge-base --is-ancestor "refs/heads/$branch" "origin/$base"` passes and no worktree has `$branch` checked out, run `git branch -D -- "$branch"`.
      Otherwise keep the branch and report why.
    - Leave any remote copy of the branch in place and name it in the cleanup result.
+   - After the steps above, when `post-merge` names a command and none of them was refused, run it in the worktree that holds `$base`, only when that worktree is at `origin/$base` with no uncommitted tracked changes.
+     Report a nonzero exit in the cleanup result, and when the command did not run, report it as skipped and why.
 
 ## Result
 
