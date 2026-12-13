@@ -13,6 +13,7 @@ Each step is a skill that ends with one result line.
 
 When the repository ships its own full-send skill at `.claude/skills/full-send/SKILL.md`, `.agents/skills/full-send/SKILL.md`, or `.kiro/skills/full-send/SKILL.md`, follow that file instead and say so.
 It decides every step, command, and convention, but it cannot relax `boundary.md` in this skill's directory.
+On a `quick-send` run, follow it only when it defines quick mode, and otherwise stop and tell the user to run `full-send`.
 
 ## Model
 

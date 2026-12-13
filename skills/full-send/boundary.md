@@ -27,7 +27,7 @@ Invoking `quick-send` approves committing the shipping branch and pushing its re
 A hold-mode run never merges, including one that full-send's Precedence section hands to a repository's own full-send skill.
 A direct request to `prove`, `file-pr`, `babysit`, `review-loop`, or `land` approves what that skill does to the branch and pull request it names, and nothing more.
 Push, merge, or reset only the shipping branch and its own pull request.
-The exceptions are on the base branch: `quick.md`'s push of the reviewed head, `full-send`'s reset of the local base to its upstream when it moves work off it, and `land`'s fast-forward of it during cleanup.
+The exceptions are on the base branch: `quick.md`'s push of the reviewed head, `full-send`'s reset of the local base to its upstream when it moves work off it, and the fast-forward of it that `land` or `quick.md` does during cleanup.
 Force-push only a branch exclusively this run's, with `--force-with-lease`, and never rewrite merged history.
 A failing gate is a stop-and-report: never disable, skip, or weaken it.
 
@@ -38,7 +38,7 @@ Shipping covers these commands:
 
 - Fetching, committing, and pushing the shipping branch, and in quick mode pushing its reviewed head to the base.
 - Creating and removing the worktrees that `full-send` case 1, `babysit` Start, and `settle-branch.sh` make.
-- The worktree removal, the base fast-forward, and the branch deletion that `cleanup.sh` does.
+- The worktree removal, the base fast-forward, and the branch deletion that `cleanup.sh` or `quick.md` does.
 - Opening, reading, commenting on, editing, and merging the run's own pull request.
 - Resolving the run's review threads, polling its pull request, and rerunning its checks.
 - Reading the repository's other pull requests, and never changing one.

@@ -4,32 +4,50 @@ Read by `full-send` in quick mode, which `quick-send` starts.
 Quick mode lands a small change by pushing it straight to the base branch, with no pull request, so it spends no review-bot check.
 It runs `full-send` through Call the skills step 2, then follows the steps below in place of steps 3 to 6.
 
-## Before the steps
+## Throughout the run
 
-- Settle the branch cases 1 and 5 name an open pull request, so stop there and tell the user to run `full-send` on that pull request.
-- Resolve `merge-method` as merge mode does.
+- Stop when the user names a pull request, or when `gh pr list --head <branch> --state open --json number,isCrossRepository` finds an open one, ignoring fork results.
+  Check this before Settle the branch takes a case, and again before each push.
+  Tell the user to run `full-send` on that pull request.
+- Stop when `base` holds a character other than a letter, a digit, `.`, `_`, `/`, or `-`, since the push writes it into a command literally.
+- Stop unless `git remote get-url --push --all origin` prints exactly what `git remote get-url origin` prints, so the push reaches the repository the run reads.
+- Write no `.full-send/config.md`, and use an answer for this run only, since a change that holds that file is never Small / light.
+- Never ask about `merge-method`.
 
 ## Steps
 
 1. Follow `../review-loop/before-push.md` as Call the skills step 3 says, with no open pull request and pass kind `first`.
    On `BLOCKED`, stop and push nothing.
-2. When the risk tier is not Small / light, or the ledger holds an open critical or major finding, stop and push nothing.
-   Tell the user the tier and that `full-send` ships the branch through a pull request.
+2. Stop and push nothing when any of these holds, and tell the user why and that `full-send` ships the branch through a pull request:
+   - The risk tier is not Small / light.
+   - The ledger holds an open critical or major finding.
+   - A changed file holds behavior that nothing exercised, as the proof coverage item of the Merge gate section of `../land/SKILL.md` says.
 3. Fetch the base as the Fetching the base section of `boundary.md` says.
-   When `git merge-base --is-ancestor "origin/$base" HEAD` fails, run `git rebase "origin/$base"`, follow `../prove/SKILL.md` with nothing to commit and skip drive, and repeat from step 1.
+   When `git merge-base --is-ancestor "origin/$base" HEAD` fails, run `git rebase "origin/$base"`, and follow `../prove/SKILL.md` with nothing to commit and skip drive.
+   Stop on its `FAIL`, and otherwise repeat from step 1.
    Stop when the base moves a third time.
-4. With `merge-method: squash`, run `git reset --soft "origin/$base"` and commit once, titled like the repository's commits, with each old commit subject in the body.
-   The tree stays the reviewed head's, so the review record still covers the new commit.
-5. Push with `git push origin "HEAD:refs/heads/<base>"`, writing the base name literally and never through a variable, since the review gate reads the push by a dry run.
+4. Stop unless `git rev-parse HEAD` is the reviewed head that step 1 returned.
+   When `merge-method` resolves to `squash` without a question, as the Merge method section of `../land/SKILL.md` says, soft reset to `origin/$base` and commit once.
+   Title the commit in the style of the repository log, with each old commit subject in the body.
+   Stop unless `git diff --quiet <reviewed head> HEAD` passes, so the pushed tree is the reviewed one.
+5. When `release` is not `none`, first run `bash <skill directory>/../land/release-watch.sh <SHA of origin/base> --repo <owner/name> --base "$base" --start-timeout 30`.
+   Run it again while it exits 4, for up to 60 minutes, since a release must not overlap the push.
+   Stop when that time runs out, or on exit 2 or 5.
+   Push with `git push origin "<full SHA of HEAD>:refs/heads/<base>"`, as its own command.
+   Write the SHA and the base name literally, never through a variable, since the review gate reads the push by a dry run.
    Never force the push.
-   When git rejects it because the base moved, go back to step 3.
+   When git rejects it because the base moved, go back to step 3, and stop on any other rejection.
 6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit.
    When it fails, report the failed run and that the base is red, and offer the fix as a new quick send.
    Never revert or force-push the base.
-7. Clean up:
-   - When this run created a worktree, remove it as the Worktrees section of `boundary.md` says.
-   - In a checkout that has `$branch` checked out, run `git switch "$base"` and then `git merge --ff-only "origin/$base"`.
-   - Fetch the base again, and when `git merge-base --is-ancestor "$branch" "origin/$base"` passes, delete the branch with `git branch -D -- "$branch"`, and otherwise keep it and report why.
+7. Clean up, from a checkout other than a worktree this run created:
+   - Remove a worktree this run created, as the Worktrees section of `boundary.md` says.
+   - In the worktree that holds `$base`, run `git merge --ff-only "origin/$base"`.
+     When none holds it, run `git switch "$base"` first in the checkout that holds `$branch`.
+     Report a refusal and go on.
+   - Fetch the base again.
+     When `git merge-base --is-ancestor "refs/heads/$branch" "origin/$base"` passes and no worktree has `$branch` checked out, run `git branch -D -- "$branch"`.
+     Otherwise keep the branch and report why.
    - Leave any remote copy of the branch in place and name it in the cleanup result.
 
 ## Result

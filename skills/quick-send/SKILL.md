@@ -6,5 +6,5 @@ version: 5.3.0
 
 # Quick Send
 
-Read `../full-send/SKILL.md` and follow it in quick mode, starting with its Model section.
+Read `../full-send/SKILL.md` and follow it in quick mode, starting with its Precedence and Model sections.
 When `../full-send/SKILL.md` is missing, stop and tell the user to install every full-send skill from `crodris/skills`.
