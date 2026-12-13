@@ -42,7 +42,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    Never revert or force-push the base.
 7. Clean up, from a checkout other than a worktree this run created:
    - Remove a worktree this run created, as the Worktrees section of `boundary.md` says.
-   - In the worktree that holds `$base`, run `git merge --ff-only "origin/$base"`.
+   - In the worktree that holds `$base`, update it to `origin/$base` without creating a merge commit.
      When none holds it, run `git switch "$base"` first in the checkout that holds `$branch`.
      Report a refusal and go on.
    - Fetch the base again.
