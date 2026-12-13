@@ -301,17 +301,6 @@ rules:
       Caution: path "SKILL.md" matches every skill's SKILL.md, so re-review
       this rule when another skill gains a script that reads files.
 
-  - id: "TM1"
-    path: "quick.md"
-    message: "*git push --force*"
-    reason: >-
-      Reviewed, intentional: quick mode's base push passes --force-with-lease
-      pinned to the reviewed base SHA, and only after the pushed commit is
-      shown to descend from that SHA. The flag makes git reject a push to a
-      base that changed, such as one reset to an older commit, and cannot
-      rewrite the base. Caution: the message glob covers any force-push line in
-      quick.md, so re-review this rule whenever its push command changes.
-
   - id: "AE1"
     path: "SKILL.md"
     message: "*quick.md (partial)*"

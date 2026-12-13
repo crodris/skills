@@ -37,10 +37,9 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    Stop unless `git merge-base --is-ancestor <reviewed base> <candidate>` passes, so the push can only move the base forward.
 5. When `release` is not `none`, first wait until `gh run list --repo <owner/name> --branch "$base" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length'` prints `0`, since a release must not overlap the push.
    Run it every 30 seconds for up to 60 minutes, and stop when that time runs out or the command fails.
-   Push with `git push --force-with-lease="refs/heads/<base>:<reviewed base>" origin "<candidate>:refs/heads/<base>"`, as its own command.
-   The lease makes git reject the push when the base no longer holds the reviewed base, even when someone reset it to an older commit.
-   Write both SHAs and the base name literally, never through a variable, since the review gate reads the push by a dry run.
-   Never use `--force` or a `+` refspec, and never leave out the lease value.
+   Push with `git push origin "<candidate>:refs/heads/<base>"`, as its own command.
+   Write the candidate SHA and the base name literally, never through a variable, since the review gate reads the push by a dry run.
+   Never force the push.
    When git rejects the push, fetch the base again.
    Repeat from step 1 when `origin/$base` differs from the reviewed base and still contains it, and stop otherwise.
 6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit.
