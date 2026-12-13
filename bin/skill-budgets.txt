@@ -44,12 +44,12 @@ skills/rewrite/setup.md 1101
 skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
 skills/scaffold/SKILL.md 1100
-skills/full-send/boundary.md 1278
+skills/full-send/boundary.md 1303
 skills/full-send/simplify.md 1101
 skills/full-send/config.md 648
 skills/full-send/SKILL.md 1801
 skills/full-stop/SKILL.md 102
 skills/quick-send/SKILL.md 95
-skills/full-send/quick.md 793
+skills/full-send/quick.md 878
 skills/verification-audit/SKILL.md 942
 skills/worktree-setup/SKILL.md 272

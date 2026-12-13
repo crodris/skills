@@ -29,6 +29,7 @@ A direct request to `prove`, `file-pr`, `babysit`, `review-loop`, or `land` appr
 Push, merge, or reset only the shipping branch and its own pull request.
 The exceptions are on the base branch: `quick.md`'s push of the reviewed head, `full-send`'s reset of the local base to its upstream when it moves work off it, and the fast-forward of it that `land` or `quick.md` does during cleanup.
 Force-push only a branch exclusively this run's, with `--force-with-lease`, and never rewrite merged history.
+The lease on `quick.md`'s base push is no force-push: it only rejects a base that changed, and the pushed commit descends from the lease value.
 A failing gate is a stop-and-report: never disable, skip, or weaken it.
 
 ## Command shape

@@ -75,7 +75,7 @@ Each run section lists every reviewer call's usage: Claude tokens, and for Codex
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request (disabling auto-merge and dequeuing before any push).
 `quick-send` stops before the push when the branch has an open pull request, when review-loop rates the change above Small / light or leaves a critical or major finding open, or when nothing exercised a changed behavior.
-Otherwise it squashes the change (with `merge-method: squash`), pushes it to the base without force, and watches the base pipeline.
+Otherwise it squashes the change (with `merge-method: squash`), pushes it to the base only if the base has not changed since review, and watches the base pipeline.
 Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that moves the base to a commit no review-loop reviewer read, unless the push changes only Markdown files.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.
 `babysit` never auto-resolves human review threads, and when a review bot is rate limited, out of credits, or silent, it goes on without the bot on a low-risk pull request and runs a stand-in review on a high-risk one.
