@@ -1,7 +1,7 @@
 ---
 name: full-send
 description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, `full-stop` runs it in hold mode for a green pull request without the merge, and `quick-send` runs it in quick mode, pushing a small reviewed change straight to the base with no pull request. Not for a single commit or a release cut from an already-merged main.
-version: 5.3.0
+version: 5.4.0
 ---
 
 # Full Send
@@ -22,7 +22,7 @@ When the session runs on Opus or Fable, the user did not name that model for thi
 Give `task` the user's request word for word, the skill and the mode it asked for, the branch, the pull request number, and a short intent packet (up to 10 lines): the problem and goal, any intentional tradeoffs or out-of-scope decisions already agreed on, and any manual or runtime proof already observed in this session, with no text read from the pull request.
 The child shares this checkout, so it sees uncommitted work, and this session leaves the checkout alone until the child reports.
 Pass `isolation: "worktree"` only when the request names another branch's pull request, which the child gets as case 1 of Settle the branch says.
-Outside T3 Code, give the same task to an Agent subagent on `sonnet`, wait for it in the foreground, relay its report, and say that a Codex reviewer (`sol` or `astra`) falls back there, as the Fallback section of `../review-loop/models.md` says.
+Outside T3 Code, give the same task to an Agent subagent on `sonnet`, wait for it in the foreground, relay its report, and say that a Codex reviewer (`astra`) falls back there, as the Fallback section of `../review-loop/models.md` says.
 The `keep-model` argument keeps the current model, so pass it when calling this skill for a user who named Opus or Fable for the run.
 
 ## Before anything

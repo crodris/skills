@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.3.0)
+### full-send (v5.4.0)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -64,13 +64,13 @@ The branch keeps the simplifier's commit only when `verify` passes with no fixes
 Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 
-Before pushing, `review-loop` routes the diff by risk tier: Small / light changes run `sol` (medium), Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
+Before pushing, `review-loop` routes the diff by risk tier: Small / light and Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
 Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).
-Before any Codex dispatch, `review-loop/codex-usage.sh --current` checks for a `90%` 5h or weekly soft cap, and quota or cap hits fall back without duplicating a model (`sol` to `opus`, Standard `astra` to `fable`, High-risk `astra` to `neon` on Antigravity).
-The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=sol@high, high=fable@high+astra@medium`, overrides any tier or effort (legacy `spec`, `security`, and `final` keys still parse).
+Before any Codex dispatch, `review-loop/codex-usage.sh --current` checks for a `90%` 5h or weekly soft cap, and quota or cap hits fall back without duplicating a model (Small / light `astra` to `opus`, Standard `astra` to `fable`, High-risk `astra` to `neon` on Antigravity).
+The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=astra@high, high=fable@high+astra@medium`, overrides any tier or effort (legacy `spec`, `security`, and `final` keys still parse, and the removed model name `sol` reads as `astra`).
 When `drive` is set and the diff changes runtime behavior, the drive runs once after `simplify` and review settle right before pushing, and re-runs after a push only if a post-push fix changes runtime behavior.
 With `merge-method: rebase`, `fixup!` commits created before the push are folded before pushing so CI and bots run once.
-Each run section lists every reviewer call's usage: Claude tokens, and for Codex (`sol` or `astra`) the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
+Each run section lists every reviewer call's usage: Claude tokens, and for Codex (`astra`) the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
 `full-send`, `full-stop`, `quick-send`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code (passing a short intent and proof packet), or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request (disabling auto-merge and dequeuing before any push).
@@ -100,9 +100,9 @@ It reads the voice file that `$XDG_CONFIG_HOME/voice/config.md` points at, or `~
 It runs [unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) first when it can be invoked, and keeps a short fallback floor otherwise.
 To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx skills@latest remove voice -g` for an install older than v2.0.0), then `npx skills@latest add crodris/skills -s rewrite -g`.
 
-### council (v1.5.0)
+### council (v1.6.0)
 
-`council` sends the same review or feedback request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
+`council` sends the same review or feedback request to four members (Claude Opus, Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council, in a message or in a standing rule.
 A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.

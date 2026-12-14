@@ -22,7 +22,7 @@ Take the first tier that matches:
      - Report any way to exceed a usage quota or skip a charge, but not denial of service, resource exhaustion, log spoofing, theoretical races, or open redirects.
      - For server code, including TypeScript backend functions such as Convex queries and mutations, a guard counts only when every path an attacker can use to reach that code runs it.
 2. **Small / light**: every changed file matches `light-paths`, OR the diff touches only docs, prose, or non-CI config, OR it changes 40 or fewer code lines.
-   - Round 1 model: `sol` (medium).
+   - Round 1 model: `astra` (medium).
    - Set `light-lane: true` in the run section only when every changed file matches `light-paths` and at least one review bot is present (never for a small code diff outside `light-paths`), so `land` adds `# review-gate: light lane` only for true `light-paths` changes.
 3. **Standard**: everything else.
    - Round 1 model: `astra` (medium).
@@ -35,7 +35,7 @@ No tier skips `verify`, `drive` (when behavior changes), the bots, or the merge 
 Confirm rounds run only after a confirmed `critical`, `major`, or `human`-triggered code fix (or after resolving base-update conflicts).
 
 - **Contained fix** (50 or fewer added plus deleted lines, touching only files already in the pull request diff, and touching no newly added `security-paths` or `formal-paths`): run `opus` (medium) on the fix delta and open finding IDs.
-- **Expanded fix** (more than 50 added plus deleted lines, or touching new files, `security-paths`, or `formal-paths`): run the tier's Round 1 primary model (`fable` medium on High-risk, `astra` medium on Standard, `sol` medium on Small / light) on the fix delta and open finding IDs.
+- **Expanded fix** (more than 50 added plus deleted lines, or touching new files, `security-paths`, or `formal-paths`): run the tier's Round 1 primary model (`fable` medium on High-risk, `astra` medium on Standard and Small / light) on the fix delta and open finding IDs.
 
 Re-check the tier after every fix batch.
 When a fix pushes a Small / light or Standard change into High-risk, run a full-diff High-risk Round 1 read before proceeding.

@@ -1,7 +1,7 @@
 ---
 name: council
-description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to four members (Claude Opus, Claude Fable, GPT Sol, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.5.0
+description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to four members (Claude Opus, Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
+version: 1.6.0
 ---
 
 # Council
@@ -28,13 +28,13 @@ Every member runs on high reasoning effort unless the user sets another or the r
 | --- | --- | --- |
 | Claude Opus | `claudeAgent` | latest Opus, such as `claude-opus-5-5` |
 | Claude Fable | `claudeAgent` | latest Fable, such as `claude-fable-5-2` |
-| GPT Sol | `codex` | latest Sol, such as `gpt-6.2-sol` |
+| GPT Astra | `codex` | latest Astra, such as `gpt-6.3-astra` |
 | Gemini Neon | `antigravity` | latest Gemini Neon, such as `gemini-4-neon` |
 
 Exclude models whose ID or label marks them as an orchestrator before checking what is offered or choosing a model.
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
 At runtime, pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
-In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`opus`, `fable`, `sol`, and `neon`) so the full catalog is checked before choosing.
+In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`opus`, `fable`, `astra`, and `neon`) so the full catalog is checked before choosing.
 Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
 
@@ -76,7 +76,7 @@ Rounds: 2
 | --- | --- | --- |
 | Claude Opus | 7/10 | 9/10 |
 | Claude Fable | 8/10 | 10/10 |
-| GPT Sol | 7/10 | failed, out of credits |
+| GPT Astra | 7/10 | failed, out of credits |
 | Gemini Neon | 8/10 | 9/10 |
 ```
 

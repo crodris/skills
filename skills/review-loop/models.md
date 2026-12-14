@@ -9,7 +9,6 @@ Read by `review-loop` before every dispatch to resolve model ids, effort options
 | `sonnet` | `claudeAgent` | `sonnet` | latest id containing `sonnet` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | default |
 | `opus` | `claudeAgent` | `opus` | latest id containing `opus` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `fable` | `claudeAgent` | `fable` | latest id containing `fable` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
-| `sol` | `codex` | `sol` | latest id containing `sol` | `reasoningEffort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `astra` | `codex` | `astra` | latest id containing `astra` | `reasoningEffort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `neon` | `antigravity` | `neon` | latest id containing `neon` | `thought_level` | `low`, `medium`, `high` | `high` |
 
@@ -18,9 +17,10 @@ Resolve T3 Code models with `orchestrator_capabilities` called with the row's se
 
 ## Customizing with `reviewers`
 
-When `.full-send/config.md` on `origin/<base>` sets `reviewers`, it is a comma-separated list of `<slot>=<model>[@<effort>]`, joining parallel models with `+`, such as `reviewers: standard=sol@high, high=fable@high+astra@medium`.
+When `.full-send/config.md` on `origin/<base>` sets `reviewers`, it is a comma-separated list of `<slot>=<model>[@<effort>]`, joining parallel models with `+`, such as `reviewers: standard=astra@high, high=fable@high+astra@medium`.
 Valid slots are `small`, `standard`, `high`, and `confirm` (where `confirm` overrides the contained-fix confirm model in `lanes.md`).
 Legacy slots from older configs remain accepted: `spec` overrides `standard`, `security` overrides `high`, `final` adds one model to Round 1 of Standard and High-risk tiers if not already listed, and `standards` is ignored with an informational ledger line.
+The removed model name `sol` reads as `astra`, so an older line still parses.
 Names are lowercase, and spaces around entries, `=`, `+`, and `@` are trimmed.
 Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknown slot, unknown model, unknown effort for that model's provider, or duplicate model in one slot), use the defaults in `lanes.md`, and record an informational ledger line that says why.
 
@@ -30,7 +30,7 @@ For every `delegate_task` reviewer, set `title` to the description in the Review
 
 - **Claude (`sonnet`, `opus`, `fable`)**: run as a foreground `general-purpose` subagent with no checkout of its own (or `delegate_task` without `isolation` when the parent lacks `general-purpose`).
 - **Antigravity (`neon`)**: run through T3 Code's `delegate_task` with `role: "review"`, `mode: "async"`, no `isolation`, and a new `clientRequestId`.
-- **Codex (`sol`, `astra`)**: first check the Codex soft cap with `bash <this skill's directory>/codex-usage.sh --current`.
+- **Codex (`astra`)**: first check the Codex soft cap with `bash <this skill's directory>/codex-usage.sh --current`.
   When stdout reports an active `5h` or `week` percentage at or above `90%`, mark Codex unavailable for the rest of this run and follow the Fallback section without dispatching Codex.
   Otherwise run through T3 Code's `delegate_task` with `role: "review"`, `mode: "async"`, `isolation: "worktree"`, and a new `clientRequestId`.
 
@@ -43,10 +43,10 @@ When every report is in, verify `HEAD`, `git status --porcelain`, and `git ls-re
 
 ## Fallback
 
-A Codex (`sol`, `astra`) or Antigravity (`neon`) model falls back immediately when:
+A Codex (`astra`) or Antigravity (`neon`) model falls back immediately when:
 
 - the run is outside T3 Code or inside a Claude Code Agent-tool subagent (whose notices reach only the parent session; a T3 `delegate_task` child does receive its own delegates' notices);
-- for a Codex model (`sol` or `astra`) only, `codex-usage.sh --current` reports an active `5h` or `week` percentage at or above `90%`;
+- for a Codex model (`astra`) only, `codex-usage.sh --current` reports an active `5h` or `week` percentage at or above `90%`;
 - `orchestrator_capabilities` offers no matching model;
 - the call fails with a credit, quota, usage-limit, or rate-limit error.
 
@@ -55,7 +55,7 @@ When a Codex model hits quota, rate limit, or the `90%` soft cap, cache Codex as
 
 Fallback targets (keeping cross-provider diversity and never duplicating a model on the same SHA):
 
-- Small / light `sol` falls back to `opus` (medium).
+- Small / light `astra` falls back to `opus` (medium).
 - Standard `astra` falls back to `fable` (medium).
 - High-risk `astra` (paired with `fable`) falls back to `neon` (high) on `antigravity`; if `neon` is also unavailable, proceed with `fable` (at `high` effort if not yet dispatched) and bots.
 - Any other Codex or Antigravity slot falls back to `fable` (medium) if not already reviewing this SHA, else `opus` (medium).
