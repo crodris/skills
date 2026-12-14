@@ -10,7 +10,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
   Check this before Settle the branch takes a case, and again before each push.
   Tell the user to run `full-send` on that pull request.
 - Stop when `base` holds a character other than a letter, a digit, `.`, `_`, `/`, or `-`, since the push writes it into a command literally.
-- Stop unless `git remote get-url --push --all origin` prints exactly what `git remote get-url origin` prints, so the push reaches the repository the run reads.
+- Stop unless `git remote get-url --push --all origin` prints what `git remote get-url origin` prints, so the push reaches the repository the run reads.
 - Stop unless `git config --type=bool --get push.followTags` prints nothing or `false`, since the push would also send local tags.
 - Write no `.full-send/config.md`, and use an answer for this run only, since a change that holds that file is never Small / light.
 - Never ask about `merge-method`.
@@ -25,6 +25,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    - The risk tier is not Small / light.
    - The ledger holds an open critical or major finding.
    - A changed file holds behavior that nothing exercised, as the proof coverage item of the Merge gate section of `../land/SKILL.md` says.
+     A passing verify counts as the proof for skill prose, since no check can run its steps.
 3. Fetch the base as the Fetching the base section of `boundary.md` says.
    When `git merge-base --is-ancestor "origin/$base" HEAD` fails, run `git rebase "origin/$base"`, and follow `../prove/SKILL.md` with nothing to commit and skip drive.
    Stop on its `FAIL`, and otherwise repeat from step 1.
@@ -36,14 +37,14 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
    Stop unless `git diff --quiet <reviewed head> <candidate>` passes, so the pushed tree is the reviewed one.
    Stop unless `git merge-base --is-ancestor <reviewed base> <candidate>` passes, so the push can only move the base forward.
 5. When `release` is not `none`, first wait until `gh run list --repo <owner/name> --branch "$base" --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length'` prints `0`, since a release must not overlap the push.
-   Run it every 30 seconds for up to 60 minutes, and stop when that time runs out or the command fails.
+   Run it every 30 seconds, and stop after 60 minutes or when the command fails.
    Push with `git push origin "<candidate>:refs/heads/<base>"`, as its own command.
-   Write the candidate SHA and the base name literally, never through a variable, since the review gate reads the push by a dry run.
+   Write the SHA and base name literally, since the review gate reads the push by a dry run.
    Never force the push.
    When git rejects the push, fetch the base again.
    Repeat from step 1 when `origin/$base` differs from the reviewed base and still contains it, and stop otherwise.
-6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit.
-   When it fails, report the failed run and that the base is red, and offer the fix as a new quick send.
+6. Watch the base pipeline as the Release section of `../land/SKILL.md` says, with the pushed SHA as the merge commit, even when `release` is `none`.
+   When it fails, report the failed run on the base and offer the fix as a new quick send.
    Never revert or force-push the base.
 7. Clean up, from a checkout other than a worktree this run created:
    - Remove a worktree this run created, as the Worktrees section of `boundary.md` says.
@@ -55,7 +56,7 @@ It runs `full-send` through Call the skills step 2, then follows the steps below
      Otherwise keep the branch and report why.
    - Leave any remote copy of the branch in place and name it in the cleanup result.
    - After the steps above, when `post-merge` names a command and none of them was refused, run it in the worktree that holds `$base`, only when that worktree is at `origin/$base` with no uncommitted tracked changes.
-     Report a nonzero exit in the cleanup result, and when the command did not run, report it as skipped and why.
+     Report a nonzero exit, or a skip and its reason, in the cleanup result.
 
 ## Result
 
