@@ -114,7 +114,7 @@ response() {
   shift 3
   printf '%s\n' "$@" | jq -s --arg state "$state" --arg head "$head" --argjson reviews "$reviews" \
     --argjson suites "${SUITES:-$ci_done}" --arg name "${BASE_NAME:-main}" --arg base "${BASE:-$BASE_A}" --argjson files "${FILES:-[]}" '{data: {repository: {
-    pullRequest: {state: $state, headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
+    pullRequest: {state: $state, body: "", headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
       files: {pageInfo: {hasNextPage: false}, nodes: [$files[] | {path: .}]},
       reviews: {nodes: $reviews}, comments: {nodes: []}},
     object: {committedDate: "2020-01-01T00:00:00Z",
@@ -258,8 +258,11 @@ run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "a rate limit with unreadable review history exits 6" 6
 expect_count "unreadable review history rules out the candidate" out "coderabbit fallback candidate" 0
 
+marked_pr() {
+  response OPEN "$1" '[]' "$BUILD" | jq '.data.repository.pullRequest.body = "<!-- coderabbit:require-head-review -->"'
+}
 case_dir
-response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+marked_pr "$SHA" > "$dir/1.json"
 fable="fable:high:$SHA:low:merge"
 astra="astra:high:$SHA:low:merge"
 fallback() { run 7 $SHA --repo o/r --no-grace --coderabbit-fallback "$@"; }
@@ -289,6 +292,40 @@ expect_exit "a prior CodeRabbit review rules out the first-review fallback" 6
 echo 'null' > "$dir/pr-reviews.json"
 fallback "$fable" "$astra"
 expect_exit "unreadable review history cannot qualify" 5
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+fallback "$fable" "$astra"
+expect_exit "the fallback cannot start without a persistent review requirement" 6
+expect_in "a missing marker needs a ledger update" out "record the CodeRabbit review requirement"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "ordinary pull requests still use the normal merge gate" 0
+
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a marked pull request cannot omit both assessments" 6
+expect_in "the missing review names the unreviewed head" out "CodeRabbit review required on $SHA"
+
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+jq -n --arg old "$OLD" '[{user:{login:"coderabbitai[bot]"},commit_id:$old,state:"COMMENTED",body:"Minor"}]' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "a late review of an earlier commit requires triage" 6
+expect_in "a late review is reported for triage" out "CodeRabbit already reviewed this pull request"
+fixed=3333333333333333333333333333333333333333
+marked_pr "$fixed" > "$dir/1.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a fix after a late review still needs review with no fallback flag" 6
+expect_in "the missing review names the fix" out "CodeRabbit review required on $fixed"
+jq -n --arg s "$fixed" '[{user:{login:"someone"},commit_id:$s,state:"APPROVED"},{user:{login:"coderabbitai"},commit_id:$s,state:"DISMISSED"}]' >> "$dir/pr-reviews.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a human or dismissed review cannot cover the fix" 6
+jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED"}]' >> "$dir/pr-reviews.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a CodeRabbit review of the fix on a later page covers it" 0
+run 7 "$fixed" --repo o/r --coderabbit-fallback "fable:high:$fixed:low:merge" "astra:high:$fixed:low:merge"
+expect_exit "a review on the fix must be triaged before the final check" 6
 
 case_dir
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"

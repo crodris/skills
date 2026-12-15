@@ -31,6 +31,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
    When Start made a new worktree, install its dependencies before any prove or watch step, as that section says.
    Before returning any result, remove that worktree as that section says.
    Read the run section with `gh pr view <n> --json body --jq .body`, and hold its ledger and push counts.
+   Restore the review requirement from `coderabbit.md` when its marker is present.
 2. Hold the head branch as `$branch` and the base as `$base`, and pass them only as quoted arguments.
 3. In hold mode, turn off auto-merge with `gh pr merge <n> --disable-auto` when it is on, and dequeue the pull request when `mergeQueueEntry` is set, as the GraphQL calls section of `bots.md` says, since `gh pr view` has no field for it.
    Return `BLOCKED` if preventing automatic merging fails.

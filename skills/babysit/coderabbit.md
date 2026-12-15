@@ -1,11 +1,16 @@
 # CodeRabbit rate limit
 
-Mark the fallback pending only when watch.sh prints `coderabbit fallback candidate: <sha>` on the pull request's first automatic review.
+Start the fallback only when watch.sh prints `coderabbit fallback candidate: <sha>` on the pull request's first automatic review.
 Check the pass history, including earlier runs.
 For a missing candidate, later review, or uncertain history, follow Retry in `bots.md`.
 Never substitute for a re-review after a CodeRabbit Critical or Major.
 
-Keep the fallback pending across pushes until CodeRabbit completes its review.
+Before triage or another push, add `<!-- coderabbit:require-head-review -->` to the run section through `../file-pr/SKILL.md`.
+Stop on failure.
+Keep this marker through every edit, even after CodeRabbit responds.
+The marker only adds a review requirement for each new head.
+
+Treat the fallback as pending while CodeRabbit has never reviewed the pull request.
 Discard both verdicts whenever the head changes, even after an identical-tree fold.
 Repeat the assessment on the new head even when automatic incremental reviews are off.
 
@@ -35,9 +40,12 @@ Otherwise follow Retry in `bots.md`.
 
 Two qualifying reports replace only the wait for CodeRabbit on that SHA.
 Validate each verdict against the Round 1 brief format before passing it.
-Add `--coderabbit-fallback "<fable-verdict>" "<astra-verdict>"` to Result step 4.
-On exit 6, discard the fallback and triage the CodeRabbit review.
-If triage finds fixes, continue the pass.
-Otherwise confirm a CodeRabbit review on the current head, then run Result step 4 again without the fallback.
-Without that review, follow Retry in `bots.md`.
+Add `--coderabbit-fallback "<fable-verdict>" "<astra-verdict>"` to the final watch.sh call in both babysit and land.
+Pass the validated pair directly to land in this run.
+On exit 6 for a late review, discard the verdicts and triage that review.
+After fixes, continue the pass with the marker intact.
+Once CodeRabbit has reviewed any commit, run the final check without verdicts.
+The marker then requires a submitted CodeRabbit review on the exact head.
+For a missing review, follow Retry in `bots.md`.
+Return `BLOCKED` for a missing marker.
 Keep all other checks and the caller's mode.
