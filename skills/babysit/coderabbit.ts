@@ -114,7 +114,7 @@ function decide(input: Item) {
 
   const reviews = items(input, 'reviews').filter(mine)
   const inline = items(input, 'comments').filter((item) => mine(item) && item.in_reply_to_id == null)
-  const parents = new Set(inline.map((comment) => comment.pull_request_review_id).filter((id) => id != null))
+  const parents = new Set<unknown>(inline.map((comment) => comment.pull_request_review_id).filter((id) => id != null))
   const all = items(input, 'issueComments')
   const issueComments = all.filter(mine)
   const commits = items(input, 'commits').map((item) => ({
