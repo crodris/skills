@@ -94,8 +94,8 @@ CodeRabbit reviews each pull request once.
 If CodeRabbit rate-limits its first review on a pull request of at most 100 commits, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
 The review requirement stays on the pull request across fixes and restarts until CodeRabbit reviews any commit.
-Reversible CI and test changes can qualify under [the CI exception](skills/babysit/coderabbit.md#assess-the-head) on the base branch and keep their High-risk review.
-A change to the fallback rules never qualifies.
+Reversible CI and test changes can qualify under [the CI exception](skills/babysit/coderabbit.md#assess-the-head) and keep their High-risk review.
+In this repository the base branch's copy of that rule decides, and a change to the babysit or review-loop skills never qualifies.
 Other sensitive changes, migrations, irreversible changes and required re-reviews still need CodeRabbit.
 When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, or retries at once when that time has passed, and `watch.sh` never posts a second request for the same notice.
 All other merge checks still apply.

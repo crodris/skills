@@ -22,7 +22,7 @@ Always exclude one-way doors, migrations, security changes, and configured secur
 Built-in sensitive paths have one exception.
 
 Use this exception only for reversible CI or test infrastructure and its related review instructions, documentation and version metadata.
-Judge it by this file on `origin/<base>`, and reject a diff that changes this file or `../review-loop/lanes.md`.
+When `origin/<base>` has `skills/babysit/coderabbit.md`, judge it by that copy, and reject a diff that changes anything under `skills/babysit/` or `skills/review-loop/`.
 Allow sensitive matches only for verification workflows under `.github/workflows/`, verification settings under `.full-send/`, and verification-only shell scripts.
 Keep the High-risk tier and security brief.
 Reject any other sensitive match, even on an allowed path.
