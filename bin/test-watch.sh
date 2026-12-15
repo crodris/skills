@@ -486,6 +486,19 @@ response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
 run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 2
 expect_exit "a retry waits for the updated reset time instead of exiting 6" 4
 expect_count "a retry before the updated reset time posts nothing" gh.log "pr comment" 0
+expect_in "a retry held past the deadline can be scheduled at the new reset time" out "coderabbit retry: 2099-01-01T00:38:00Z"
+expect_in "the deadline retry uses the updated notice ID" out "id coderabbit-retry:o/r#7:${SHA:0:7}:4070908800"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0 --deadline 0
+expect_count "a regular re-request does not schedule a deadline retry" out "coderabbit retry:" 0
+
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit PENDING "Review in progress")" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 0
+expect_count "a review in progress at the deadline schedules nothing" out "coderabbit retry:" 0
+
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --retry-in 30 --interval 0 --deadline 0
+expect_count "a local retry delay does not schedule an expired notice" out "coderabbit retry:" 0
 
 case_dir
 cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"

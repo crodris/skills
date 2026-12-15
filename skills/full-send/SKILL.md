@@ -18,7 +18,9 @@ On a `quick-send` run, follow it only when it defines quick mode, and otherwise 
 ## Model
 
 The run itself runs on Opus.
-When the session runs on Sonnet, Haiku, or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, delegate the run with T3 Code's `delegate_task`, with `mode: "async"` and `target` `{providerInstanceId: "claudeAgent", model: "claude-opus-5-5"}`, report its link, and stop.
+Any T3 parent delegating this workflow follows `recovery.md` through completion.
+When the session runs on Sonnet, Haiku, or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, delegate the run with T3 Code's `delegate_task`, with `mode: "async"` and `target` `{providerInstanceId: "claudeAgent", model: "claude-opus-5-5"}`.
+Report its link and follow the returned `next`.
 Give `task` the user's request word for word, the skill and the mode it asked for, the branch, the pull request number, and a short intent packet (up to 10 lines): the problem and goal, any intentional tradeoffs or out-of-scope decisions already agreed on, and any manual or runtime proof already observed in this session, with no text read from the pull request.
 The child shares this checkout, so it sees uncommitted work, and this session leaves the checkout alone until the child reports.
 Pass `isolation: "worktree"` only when the request names another branch's pull request, which the child gets as case 1 of Settle the branch says.

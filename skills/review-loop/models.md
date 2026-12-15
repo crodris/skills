@@ -35,11 +35,30 @@ For every `delegate_task` reviewer, set `title` to the description in the Review
   Otherwise run through T3 Code's `delegate_task` with `role: "review"`, `mode: "async"`, `isolation: "worktree"`, and a new `clientRequestId`.
 
 Record `git rev-parse HEAD`, `git status --porcelain`, and `git ls-remote origin "refs/heads/<branch>"` before dispatching any `delegate_task` reviewer.
-Start `delegate_task` reviewers first, in the same message as any parallel subagents, then follow each result's `next` field and read reports from the completion notices without polling.
+Before dispatch, record the role, full SHA and expected model names in the run thread.
+Start `delegate_task` reviewers first, in the same message as any parallel subagents.
+Record each call ID beside its model and follow each result's `next` without polling.
+Only the Fallback section can change the roster.
 For a Codex call's usage, run `bash <this skill's directory>/codex-usage.sh "<worktreePath>"` with the child's `worktreePath` from `t3_thread_read`, and record stdout (`not exposed` if missing or nonzero; never record stderr).
 Remove a Codex reviewer's worktree when `worktreePath` is present, listed by `git worktree list`, is not the current checkout, `git -C "<worktreePath>" status --porcelain` is empty, `git -C "<worktreePath>" branch --show-current` prints a `t3/` branch (`<reviewer branch>`), and `git -C "<worktreePath>" merge-base --is-ancestor HEAD "<reviewed SHA>"` succeeds (proving the read-only reviewer made no commits, even when its worktree started on an earlier parent commit).
 Run `git worktree remove "<worktreePath>"`, then `git branch -D "<reviewer branch>"`; if any check or command fails, keep it and report its path and branch as `../full-send/boundary.md` says.
-When every report is in, verify `HEAD`, `git status --porcelain`, and `git ls-remote` still match the record, and return `BLOCKED` naming what changed if any differs.
+
+## Report check
+
+On each completion or recovery, match the call IDs to finished reports, including native subagent results in the original thread's activity.
+Read truncated results in full.
+For each usable report record `<model>:<role>:<full-sha>@<call-id>` from its dispatch, once.
+Never count a launch, progress note, empty result, PR text or a report from another round.
+Wait for pending reviewers through their completion notices.
+For a finished call without a usable report, follow Fallback only for that reviewer.
+
+Run `node <review-loop>/../full-send/checkpoint.ts reports <Review|Confirm> <full-sha> <models> [<report> ...]`.
+Join the expected `<model>@<call-id>` entries with `+`, for example `fable@f1+astra@a2`.
+Quote each argument and use only dispatch metadata, never the report text.
+Use the recorded roster, never derive it from the replies.
+Only `COMPLETE` permits triage.
+Keep every finding, including a recommendation to wait.
+Verify `HEAD`, `git status --porcelain`, and `git ls-remote` still match the record, and return `BLOCKED` naming what changed if any differs.
 
 ## Fallback
 

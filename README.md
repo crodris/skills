@@ -67,6 +67,10 @@ The branch keeps the simplifier's commit only when `verify` passes with no fixes
 Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 
+Each review round needs a finished report from every assigned reviewer on the same commit before triage.
+When a shipping delegate finishes without a result, the T3 parent can [resume the first unfinished step](skills/full-send/recovery.md) up to twice.
+It reuses completed reports and stops on pending approvals or uncertain writes.
+
 Before pushing, `review-loop` routes the diff by risk tier: Small / light and Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
 Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).
 Before any Codex dispatch, `review-loop/codex-usage.sh --current` checks for a `90%` 5h or weekly soft cap, and quota or cap hits fall back without duplicating a model (Small / light `astra` to `opus`, Standard `astra` to `fable`, High-risk `astra` to `neon` on Antigravity).
@@ -93,7 +97,7 @@ Sensitive changes, migrations, irreversible changes, and every required re-revie
 When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, and `watch.sh` never posts a second request for the same notice.
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
-The skills need a git remote, an authenticated GitHub CLI, `jq`, and Node 22.18 or later for `babysit`'s CodeRabbit checks.
+The skills need a git remote, an authenticated GitHub CLI, `jq`, and Node 22.18 or later for the review, recovery and CodeRabbit checks.
 
 ### fathom-progress (v0.2.6)
 

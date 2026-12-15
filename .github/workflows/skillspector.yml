@@ -11,6 +11,7 @@ on:
       - "bin/test-worktree-setup.sh"
       - "bin/test-watch.sh"
       - "bin/test-guard.sh"
+      - "bin/test-checkpoint.ts"
       - "bin/test-resolve-verify.sh"
       - "bin/test-land.sh"
       - "bin/test-verify-each.sh"
@@ -29,6 +30,7 @@ on:
       - "bin/test-worktree-setup.sh"
       - "bin/test-watch.sh"
       - "bin/test-guard.sh"
+      - "bin/test-checkpoint.ts"
       - "bin/test-resolve-verify.sh"
       - "bin/test-land.sh"
       - "bin/test-verify-each.sh"
@@ -58,6 +60,9 @@ jobs:
 
       - name: Check babysit's watch.sh against fake gh responses
         run: bin/test-watch.sh
+
+      - name: Check reviewer reports and interrupted shipping runs
+        run: node bin/test-checkpoint.ts
 
       - name: Check full-send's guard.sh against scratch repositories
         run: bin/test-guard.sh

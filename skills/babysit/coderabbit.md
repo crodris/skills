@@ -56,6 +56,7 @@ Fix it if it is still open, then run a pass with `--rerequest coderabbit`.
 
 Never tick the notice's on-demand review box or approve usage billing.
 watch.sh prints `coderabbit retry: <time> in <seconds>s, id <id>` on exit 6 when CodeRabbit owes a review and its notice names the wait.
+On exit 4, the same line means a later reset kept `--retry coderabbit` from posting before the deadline.
 Without that line or outside T3 Code, follow Retry in `bots.md`.
 
 Call `list_scheduled_tasks`.

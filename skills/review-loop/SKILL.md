@@ -45,6 +45,7 @@ Describe each as `review-loop: <Role> <the SHA's first 7 characters>`, such as `
 Brief each with the full SHA, `git diff --stat "origin/$base...<sha>"`, what changed and why, the verify status, the severity definitions below quoted word for word, and the read-only rule: read the change with `git show <sha>:<path>` and rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code (tests, builds, or scripts), and never write files, push, post, merge, or modify the pull request.
 
 A reviewer that returns nothing usable, or ends on an error or timeout, follows `models.md`'s Fallback section.
+Require the report check in `models.md` before triage of each dispatch.
 Record one usage line per reviewer call in the ledger (`U<n> <role> (<model>) <sha7>: <usage>`), recording the usage `models.md` gives for Codex models and the subagent tool's `tokens=<n>` (or `not exposed`) for others.
 
 ## Triage

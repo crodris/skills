@@ -32,7 +32,8 @@
 # A rate limit on --bot coderabbit prints a fallback candidate line when
 # other bots settled, this run posted no CodeRabbit re-request, and CodeRabbit
 # owes its first review, and a retry line, "coderabbit retry: <time> in
-# <seconds>s, id <id>", when the notice names its wait. --coderabbit-fallback
+# <seconds>s, id <id>", when the notice names its wait. A --retry held past
+# the deadline by a later reset also prints that retry line. --coderabbit-fallback
 # requires the PR marker from coderabbit.md and implies --require-clean-bots.
 # --require-clean-bots exits 6 while CodeRabbit owes a fix review, and on a
 # marked pull request while it owes its first review and no assessments came.
@@ -777,13 +778,17 @@ refresh_coderabbit() {
 # limit stopped, and the retry line when CodeRabbit's notice names its wait. A
 # review CodeRabbit does not owe settles instead, so it never reaches here.
 coderabbit_lines() {
-  local id
   [ "$(v .bots.coderabbit)" = rate-limited ] || return 0
   if [ "$(cr_get .owed)" = first ] && v -e 'all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
     ! member coderabbit "$forced" && ! member coderabbit "$retry" &&
     [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
     echo "coderabbit fallback candidate: $sha"
   fi
+  coderabbit_retry
+}
+
+coderabbit_retry() {
+  local id
   if [ -n "$(cr_get '.limit.retryAt // empty')" ]; then
     id="coderabbit-retry:$repo#$pr:${sha:0:7}:$(cr_get '.limit.at | fromdateiso8601')"
     cr_get --argjson now "$(date +%s)" --arg id "$id" '"coderabbit retry: \(.limit.retryAt) in \([(.limit.retryAt | fromdateiso8601) - $now, 0] | max)s, id \($id)"'
@@ -844,7 +849,12 @@ while :; do
   if [ $((SECONDS - start)) -ge "$deadline" ]; then
     [ -z "$verdict" ] || [ -z "$(silent_bots)" ] ||
       finish unavailable "$(silent_verdict "$deadline")"
-    if [ -n "$verdict" ]; then finish deadline "still pending: $(v --argjson grace "$SETTLE_GRACE" "$STILL_PENDING")"; fi
+    if [ -n "$verdict" ]; then
+      if member coderabbit "$retry" && member coderabbit "$(wanted)" && waiting_retry; then
+        coderabbit_retry
+      fi
+      finish deadline "still pending: $(v --argjson grace "$SETTLE_GRACE" "$STILL_PENDING")"
+    fi
     finish deadline "no poll succeeded"
   fi
   sleep "$interval"

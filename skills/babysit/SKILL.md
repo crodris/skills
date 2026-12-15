@@ -56,7 +56,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 | 0 | Go on to triage. |
 | 1 | Go on to triage, with each failed check judged by the CI rules below, and with a base update due when it printed `base moved:`. |
 | 3 | Restart the pass on the new head. |
-| 4 | Run watch.sh again on the same SHA, up to 3 times in this pass, then `BLOCKED` naming what is still pending. |
+| 4 | In T3 Code, a `coderabbit retry:` line goes to Schedule a retry in `coderabbit.md`. Otherwise rerun watch.sh on the same SHA up to 3 times, then return `BLOCKED` naming what is pending. |
 | 6 | List failed checks with `gh pr checks <n>` before the CI rules. Apply Unavailable bot in `bots.md` and include its findings in triage. |
 | 8 | Go on to triage, with a base update due, also when no check registered on a `CONFLICTING` pull request. |
 | other | `BLOCKED`, quoting the verdict line. |
