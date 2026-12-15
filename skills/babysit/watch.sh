@@ -381,8 +381,10 @@ done
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage "head-sha must be a full 40-hex SHA"
 if [ "${#fallback[@]}" -gt 0 ]; then
   [ "$bots" = '[]' ] || usage "--coderabbit-fallback cannot accompany --bot, --retry or --rerequest"
-  [ "${#fallback[@]}" = 2 ] && [ "${fallback[0]}" = "fable:high:$sha:low:merge" ] &&
-    [ "${fallback[1]}" = "astra:high:$sha:low:merge" ] || usage "need low-risk merge recommendations from Fable and Astra on $sha"
+  if [ "${#fallback[@]}" != 2 ] || [ "${fallback[0]}" != "fable:high:$sha:low:merge" ] ||
+    [ "${fallback[1]}" != "astra:high:$sha:low:merge" ]; then
+    usage "need low-risk merge recommendations from Fable and Astra on $sha"
+  fi
 fi
 [[ $repo =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] || usage "--repo <owner/name> is required"
 [[ $deadline =~ ^[0-9]+$ ]] || usage "--deadline must be whole seconds"

@@ -1245,13 +1245,13 @@ expect_in "the missing tools are named" out "needs gh and jq"
 
 case_dir
 response OPEN "$SHA" '[]' "$(status CI PENDING running)" > "$dir/1.json"
-response OPEN "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/2.json"
+response OPEN "$SHA" '[]' "$(status CI SUCCESS 'done')" > "$dir/2.json"
 XDG_STATE_HOME="$dir/state" run 7 $SHA --repo o/r --interval 0
 expect_exit "a watched head passes" 0
 expect_count "a watched head is recorded once" state/full-send/watch.log "$SHA " 1
 
 case_dir
-response OPEN "$OLD" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
+response OPEN "$OLD" '[]' "$(status CI SUCCESS 'done')" > "$dir/1.json"
 mkdir -p "$dir/state/full-send"
 touch "$dir/state/full-send/watch.log"
 XDG_STATE_HOME="$dir/state" run 7 $SHA --repo o/r --interval 0
@@ -1259,7 +1259,7 @@ expect_exit "a head that moved exits 3" 3
 expect_count "a head that moved is not recorded" state/full-send/watch.log "$SHA " 0
 
 case_dir
-response CLOSED "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
+response CLOSED "$SHA" '[]' "$(status CI SUCCESS 'done')" > "$dir/1.json"
 mkdir -p "$dir/state/full-send"
 touch "$dir/state/full-send/watch.log"
 XDG_STATE_HOME="$dir/state" run 7 $SHA --repo o/r --interval 0
@@ -1267,18 +1267,18 @@ expect_exit "a closed pull request exits 7" 7
 expect_count "a closed pull request is not recorded" state/full-send/watch.log "$SHA " 0
 
 case_dir
-response OPEN "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
+response OPEN "$SHA" '[]' "$(status CI SUCCESS 'done')" > "$dir/1.json"
 XDG_STATE_HOME=/dev/null run 7 $SHA --repo o/r --interval 0
 expect_exit "a log that cannot be written does not change the exit" 0
 expect_in "a log that cannot be written is named" err "could not record this watch"
 
 case_dir
-response OPEN "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
+response OPEN "$SHA" '[]' "$(status CI SUCCESS 'done')" > "$dir/1.json"
 HOME="$dir/home" XDG_STATE_HOME=relative run 7 $SHA --repo o/r --interval 0
 expect_count "a relative XDG_STATE_HOME falls back to the home directory" home/.local/state/full-send/watch.log "$SHA " 1
 
 case_dir
-response OPEN "$SHA" '[]' "$(status CI SUCCESS done)" > "$dir/1.json"
+response OPEN "$SHA" '[]' "$(status CI SUCCESS 'done')" > "$dir/1.json"
 (
   unset HOME XDG_STATE_HOME
   run 7 $SHA --repo o/r --interval 0
