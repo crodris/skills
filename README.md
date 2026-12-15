@@ -126,14 +126,32 @@ It runs only when you ask for a council, in a message or in a standing rule.
 A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.
 
-### frontend-design-pipeline (v1.4.0)
+### extract-taste (v1.0.0)
+
+`extract-taste` turns a public HTTPS page or saved HTML into desktop and phone style measurements.
+It can also estimate a palette from a PNG or JPEG.
+For a page, `--theme dark` or `--theme light` sets the browser preference.
+The skill samples the first screen and flags pages that ignore the requested theme.
+Add `--screenshot path/to/reference.png` to compare the screenshot's color scheme with the page.
+Use a single viewport capture.
+Landscape images select desktop and portrait or square images select phone, regardless of pixel density.
+Treat hidden type sizes as tentative when the page is incomplete.
+The agent builds a static HTML canvas from the measurements without reading source text, screenshots, or scripts itself.
+Pages that require JavaScript or external assets may yield incomplete results.
+
+This replaces the same-named skill from `ibelick/skills`.
+Install from `crodris/skills` and check for [measure.ts](skills/extract-taste/measure.ts) before using it.
+See [the prerequisites and limits](skills/extract-taste/SKILL.md#measure).
+
+### frontend-design-pipeline (v1.5.0)
 
 `frontend-design-pipeline` compares two layouts, plus the current page when available, using your real content.
 It checks phone and desktop mocks before you choose, then builds and verifies your pick with [Impeccable](https://github.com/pbakaus/impeccable).
 A layout choice preserves your design system.
 Routine edits and supplied final designs skip the comparison.
 The [companion skills](skills/frontend-design-pipeline/SKILL.md#companion-skills) include optional tools for inspiration, reference matching, private presentation, review, and motion.
-`bin/check-pipeline-skills.sh` checks required skills and any installed optional skills against their recorded sources.
+`bin/check-pipeline-skills.sh` checks required skills and installed optional skills against the companion table and their recorded versions.
+It checks both the repository name and the GitHub clone URL before downloading anything.
 
 ### html-comms (v1.1.0)
 
@@ -193,6 +211,9 @@ bin/scan-skills.sh
 MIT
 
 Ryan Uesato built the `fathom-progress` mod in `mods/fathom-progress/`.
+
+Julien Thibeaut's [Extract Taste](https://github.com/ibelick/skills/tree/9cbc21ecaadc099e4ba6478b051b615cbe9d066a/skills/extract-taste) (MIT) inspired the reference measurements and canvas workflow.
+This implementation contains no upstream scripts.
 
 Some rules are adapted from Matt Pocock's mattpocock/skills and obra/superpowers (MIT), including the merge-danger line, the summary visuals, and the before-and-after evidence in `file-pr`'s pull request body (from the `pr` skill, which credits Dex Horthy's `show-me`), execute's frontier fan-out (from `implement-spec`), and the "Call the Skill tool" wording for loading another skill.
 The hold mode, CI, and pull request title and body rules, now in `babysit` and `file-pr`, come from Theo Browne's (t3dotgg) babysit-pr and file-pr skills.
