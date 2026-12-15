@@ -55,6 +55,7 @@ test('the loader limits requests to the selected page and its same-origin styles
     assert.notEqual(options.agent, https.globalAgent)
     assert.equal(options.agent.maxSockets, 3)
     assert.ok(options.lookup)
+    options.lookup('elsewhere.example', {}, (_, address) => assert.equal(address, '93.184.216.34'))
     const response = Object.assign(new PassThrough(), {
       statusCode: url.pathname === '/redirect' ? 302 : 200,
       headers: { 'content-type': url.pathname.endsWith('.css') ? 'text/css' : 'text/html' },
@@ -150,8 +151,8 @@ test('a missing stylesheet and a page with only a shell are marked incomplete', 
   assert.match(fixture('html', '<div style="height:60px">MARKER</div>'), /"incomplete":true/)
 })
 
-test('PNG results contain dimensions and a palette only', () => {
-  assert.deepEqual(JSON.parse(fixture('image', blackPNG)), { width: 1, height: 1, colors: ['#000000'] })
+test('PNG results contain dimensions, a palette and a scheme only', () => {
+  assert.deepEqual(JSON.parse(fixture('image', blackPNG)), { width: 1, height: 1, colors: ['#000000'], scheme: 'dark' })
 })
 
 test('non-image content cannot enter through an image or error message', () => {

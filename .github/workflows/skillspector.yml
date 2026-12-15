@@ -82,6 +82,10 @@ jobs:
       - name: Check review's pair.mjs argument checks
         run: bin/test-pair.sh
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
       - name: Check reference extraction in Chrome
         run: bin/test-extract-taste.sh
 

@@ -54,5 +54,5 @@ Use original copy from the brief.
 Check both widths for contrast, clipping and readable type.
 Report the path, missing measurements and any substitutions.
 
-Apply verified variables to project components.
+Apply verified variables to project components only after the user approves implementation.
 Preserve accessibility and brand constraints.

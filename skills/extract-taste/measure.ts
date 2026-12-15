@@ -159,7 +159,8 @@ async function image(browser: Browser, input: string) {
     bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')) ? 'jpeg' : null
   if (!mime) throw new Error()
   const context = await browser.newContext({ javaScriptEnabled: false, offline: true })
-  return (await context.newPage()).evaluate(palette, 'data:image/' + mime + ';base64,' + bytes.toString('base64'))
+  const shot = await (await context.newPage()).evaluate(palette, 'data:image/' + mime + ';base64,' + bytes.toString('base64'))
+  return { ...shot, scheme: scheme(shot.colors[0]) }
 }
 
 async function measure(browser: Browser, { mode, input, theme, screenshot }: Options) {
@@ -210,9 +211,8 @@ async function measure(browser: Browser, { mode, input, theme, screenshot }: Opt
     })
   }
   if (!shot) return { theme, screens }
-  const shotScheme = scheme(shot.colors[0])
   const nearest = screens.reduce((a, b) => Math.abs(b.viewport - shot.width) < Math.abs(a.viewport - shot.width) ? b : a)
-  return { theme, screens, screenshot: { ...shot, scheme: shotScheme, schemeMismatch: shotScheme !== nearest.scheme } }
+  return { theme, screens, screenshot: { ...shot, schemeMismatch: shot.scheme !== nearest.scheme } }
 }
 
 function browserEnvironment(): Record<string, string> {
