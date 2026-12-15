@@ -128,8 +128,8 @@
       "skills": [
         "./frontend-design-pipeline"
       ],
-      "description": "Takes a UI from idea to build: candidate design systems, direction briefs, rendered mocks to pick from, motion, then the build.",
-      "version": "1.3.1",
+      "description": "Compare design options with real content on desktop and phone, then build and verify the chosen design. Skip comparisons for routine edits and supplied designs.",
+      "version": "1.4.0",
       "author": {
         "name": "crodris"
       },

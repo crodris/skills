@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# test-check-pipeline-skills.sh - run bin/check-pipeline-skills.sh against a scratch
-# upstream repository, lock file, and install, and check that it passes a matching
-# install, including one with other line endings and one from a source path
-# outside the Windows code page, compares a pinned skill at its recorded ref,
-# and fails on a changed file, a skill missing from the lock file, or a table
-# with no skills in it.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-pipeline-skills.sh"
@@ -15,7 +9,7 @@ scratch() {
   mkdir -p "$dir/repo/bin" "$dir/repo/skills/frontend-design-pipeline" "$dir/upstream/skills/demo" "$dir/upstream/skills/other" "$dir/installed"
   cp "$SCRIPT" "$dir/repo/bin/"
   # shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
-  printf '| Stage | Skill | Install |\n|---|---|---|\n| 1 | one of `demo`, `other` | `npx skills@latest add someone/demo -s demo other -g` |\n' \
+  printf '| Use | Skill | Source |\n|---|---|---|\n| Required | `demo` | someone/demo |\n| Optional | `other` | someone/demo |\n' \
     > "$dir/repo/skills/frontend-design-pipeline/SKILL.md"
   printf 'demo skill\n' > "$dir/upstream/skills/demo/SKILL.md"
   printf 'other skill\n' > "$dir/upstream/skills/other/SKILL.md"
@@ -25,6 +19,10 @@ scratch() {
   cp -R "$dir/upstream/skills/demo" "$dir/upstream/skills/other" "$dir/installed/"
   printf '{"skills": {"demo": {"sourceUrl": "file://%s/upstream", "skillPath": "skills/demo/SKILL.md"}, "other": {"sourceUrl": "file://%s/upstream", "skillPath": "skills/other/SKILL.md"}}}\n' "$dir" "$dir" > "$dir/lock.json"
   echo "$dir"
+}
+
+omit_optional_entry() {
+  python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); del d["skills"]["other"]; json.dump(d,open(p,"w"))' "$1/lock.json"
 }
 
 expect() {
@@ -53,11 +51,36 @@ expect "a source outside the Windows code page matches" 0 "$dir"
 
 dir=$(scratch)
 printf 'local edit\n' >> "$dir/installed/other/SKILL.md"
-expect "changed file in a later skill of the row fails" 1 "$dir"
+expect "changed optional install fails" 1 "$dir"
+
+dir=$(scratch)
+mv "$dir/installed/other" "$dir/uninstalled"
+omit_optional_entry "$dir"
+expect "absent optional skill passes" 0 "$dir"
+
+dir=$(scratch)
+mv "$dir/installed/other" "$dir/uninstalled"
+expect "missing files for a recorded optional install fail" 1 "$dir"
+
+dir=$(scratch)
+mv "$dir/installed/demo" "$dir/uninstalled"
+printf '{"skills": {}}\n' > "$dir/lock.json"
+mv "$dir/installed/other" "$dir/also-uninstalled"
+expect "absent required skill fails" 1 "$dir"
 
 dir=$(scratch)
 printf '{"skills": {}}\n' > "$dir/lock.json"
 expect "skill missing from the lock file fails" 1 "$dir"
+
+dir=$(scratch)
+omit_optional_entry "$dir"
+expect "optional files without a lock entry fail" 1 "$dir"
+
+dir=$(scratch)
+table="$dir/repo/skills/frontend-design-pipeline/SKILL.md"
+grep -v 'Required' "$table" > "$dir/optional-only"
+mv "$dir/optional-only" "$table"
+expect "table without required skills fails" 1 "$dir"
 
 dir=$(scratch)
 printf 'no table here\n' > "$dir/repo/skills/frontend-design-pipeline/SKILL.md"
