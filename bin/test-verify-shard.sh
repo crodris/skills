@@ -40,9 +40,9 @@ done
 # and no shard is idle. The shard count is the size of the Windows job's matrix.
 root=$(cd "$(dirname "$0")/.." && pwd)
 verify=$(awk 'sub(/^verify: */, "") { sub(/[[:space:]]+#.*$/, ""); print }' "$root/.full-send/config.md")
-shards=$(grep -E '^ +shard: \[' "$root/.github/workflows/frontmatter.yml" | grep -oE '[0-9]+' | wc -l)
+shards=$(grep -E '^ +shard: \[' "$root/.github/workflows/frontmatter.yml" | grep -oE '[0-9]+' | wc -l || true)
 shards=$((shards))
-groups=$(cd "$root" && ls bin/test-watch/*.sh 2>/dev/null | sort || true)
+groups=$(cd "$root" && shopt -s nullglob && printf '%s\n' bin/test-watch/*.sh | sort)
 slow=$(printf '%s\n' "$groups" bin/scan-skills.sh bin/test-land.sh)
 cmds=$(bash "$SHARD" 0 1 <<< "$verify")
 

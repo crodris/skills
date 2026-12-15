@@ -223,7 +223,7 @@ expect_count() {
 BUILD=$(check_run build COMPLETED SUCCESS)
 CR_DONE=$(status CodeRabbit SUCCESS "Review completed")
 
-# The helpers and fixtures below serve cases in more than one group.
+# The helpers and fixtures below came from between the cases of the original single file.
 # marked_pr <head>: a passing poll of a pull request whose body asks for a review of its head.
 marked_pr() {
   response OPEN "$1" '[]' "$BUILD" | jq '.data.repository.pullRequest.body = "<!-- coderabbit:require-head-review -->"'
