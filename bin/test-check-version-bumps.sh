@@ -2,7 +2,7 @@
 # test-check-version-bumps.sh - run bin/check-version-bumps.ts in a scratch git
 # repository and check that it fails when a skill or mod changes with its
 # plugin version unchanged, including a file with a non-ASCII name and a skill
-# the plugin no longer claims, and passes when the version changes, when the
+# the plugin no longer claims, removed or moved, and passes when the version changes, when the
 # plugin is new, or when the change is outside every plugin.
 set -euo pipefail
 
@@ -43,7 +43,7 @@ expect() {
 
 branch
 printf 'More.\n' >> "$dir/skills/build/SKILL.md"
-expect "a skill change with the same plugin version fails" 1 "kit: 1 file(s) changed"
+expect "a skill change with the same plugin version fails" 1 "kit: 1 path(s) changed"
 
 branch
 printf 'More.\n' >> "$dir/skills/build/SKILL.md"
@@ -52,16 +52,20 @@ expect "a skill change with a new plugin version passes" 0
 
 branch
 printf 'More.\n' >> "$dir/mods/band/hook.ts"
-expect "a mod change with the same version fails" 1 "band: 1 file(s) changed"
+expect "a mod change with the same version fails" 1 "band: 1 path(s) changed"
 
 branch
 printf 'New.\n' > "$dir/skills/build/"$'r\303\251sum\303\251.md'
-expect "a new file with a non-ASCII name and the same plugin version fails" 1 "kit: 1 file(s) changed"
+expect "a new file with a non-ASCII name and the same plugin version fails" 1 "kit: 1 path(s) changed"
 
 branch
 marketplace 1.0.0 0.1.0 '"./build"'
 rm -r "$dir/skills/lint"
-expect "a skill removed from its plugin with the same version fails" 1 "kit: 1 file(s) changed"
+expect "a skill removed from its plugin with the same version fails" 1 "kit: 2 path(s) changed"
+
+branch
+printf '{"plugins": [{"name": "kit", "version": "1.0.0", "source": "./skills", "skills": ["./build"]}, {"name": "band", "version": "0.1.0", "source": "./mods/band/"}, {"name": "lint", "version": "1.0.0", "source": "./skills", "skills": ["./lint"]}]}\n' > "$dir/.claude-plugin/marketplace.json"
+expect "an unchanged skill moved to another plugin with the same version fails" 1 "kit: 1 path(s) changed but the version is still 1.0.0, such as skills/lint/."
 
 branch
 printf '{"plugins": [{"name": "kit", "version": "1.0.0", "source": "./skills", "skills": ["./build", "./lint"]}, {"name": "band", "version": "0.1.0", "source": "./mods/band/"}, {"name": "new", "version": "0.1.0", "source": "./mods/new"}]}\n' > "$dir/.claude-plugin/marketplace.json"

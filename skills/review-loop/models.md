@@ -22,7 +22,7 @@ Legacy slots from older configs remain accepted: `spec` overrides `standard`, `s
 The removed model names `sol` and `sonnet` read as `astra` and `opus`, so an older line still parses.
 When a name read this way repeats a model already in its slot, the slot keeps that model once, at the higher of the two efforts.
 Names are lowercase, and spaces around entries, `=`, `+`, and `@` are trimmed.
-Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknown slot, unknown model, unknown effort for that model's provider, or duplicate model in one slot), use the defaults in `lanes.md`, and record an informational ledger line that says why.
+Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknown slot, unknown model, unknown effort for that model's provider, or literal duplicate model in one slot), use the defaults in `lanes.md`, and record an informational ledger line that says why.
 
 ## Dispatching and cleanup
 

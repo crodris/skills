@@ -2,7 +2,8 @@
 // plugin whose version in .claude-plugin/marketplace.json is the same as on <base>.
 // A plugin's files are the skill folders its "skills" list names, or its whole
 // source folder when it has no list, such as a mod under mods/. Folders it claimed
-// on <base> count too, so removing a skill from a plugin needs a new version.
+// on <base> count too, so removing a skill from a plugin, or moving it to another
+// plugin, needs a new version.
 // A plugin that <base> does not have yet needs no new version.
 //
 // Usage: node bin/check-version-bumps.ts <base>
@@ -55,11 +56,15 @@ let failed = false
 for (const plugin of plugins('HEAD')) {
   const before = basePlugins.get(plugin.name)
   const folders = [...plugin.folders, ...(before?.folders ?? [])]
-  const files = changed.filter((file) => folders.some((dir) => file.startsWith(`${dir}/`)))
-  if (files.length === 0) continue
+  const dropped = (before?.folders ?? []).filter((dir) => !plugin.folders.includes(dir))
+  const paths = [
+    ...changed.filter((file) => folders.some((dir) => file.startsWith(`${dir}/`))),
+    ...dropped.map((dir) => `${dir}/`),
+  ]
+  if (paths.length === 0) continue
   if (before?.version === plugin.version) {
     failed = true
-    console.error(`${plugin.name}: ${files.length} file(s) changed but the version is still ${plugin.version}, such as ${files[0]}.`)
+    console.error(`${plugin.name}: ${paths.length} path(s) changed but the version is still ${plugin.version}, such as ${paths[0]}.`)
     console.error(`  Update its "version" in ${MARKETPLACE} and run bin/sync-versions.sh.`)
   } else {
     console.log(`ok: ${plugin.name} changed and has version ${plugin.version}`)
