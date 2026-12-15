@@ -37,6 +37,7 @@ Two qualifying reports replace only the wait for CodeRabbit on that SHA.
 Validate each verdict against the Round 1 brief format before passing it.
 Add `--coderabbit-fallback "<fable-verdict>" "<astra-verdict>"` to Result step 4.
 On exit 6, discard the fallback and triage the CodeRabbit review.
-With nothing to fix, run Result step 4 again without the fallback.
-Otherwise continue the pass.
+If triage finds fixes, continue the pass.
+Otherwise confirm a CodeRabbit review on the current head, then run Result step 4 again without the fallback.
+Without that review, follow Retry in `bots.md`.
 Keep all other checks and the caller's mode.
