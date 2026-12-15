@@ -14,7 +14,15 @@ jobs:
     name: Skill frontmatter parses
     runs-on: ubuntu-latest
     steps:
+      # The version bump check compares the pull request with its base branch.
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # Node 24 runs the TypeScript checks with no build step.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
 
       - name: Check the frontmatter check against scratch repositories
         run: bin/test-check-frontmatter.sh
@@ -27,6 +35,15 @@ jobs:
 
       - name: Check versions are in sync
         run: bin/sync-versions.sh && git diff --exit-code
+
+      - name: Check the version bump check against scratch repositories
+        run: bin/test-check-version-bumps.sh
+
+      - name: Check every changed plugin has a new version
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node bin/check-version-bumps.ts "origin/$BASE_REF"
 
   # Git Bash starts processes slowly, so the verify line takes about 12 minutes on one
   # runner. Each shard runs every fourth command of it, from its own starting point.
@@ -54,6 +71,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
 
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
