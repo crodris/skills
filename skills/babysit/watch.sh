@@ -165,8 +165,8 @@ QUERY='query($owner:String!,$repo:String!,$n:Int!,$sha:GitObjectID!){repository(
   reviews(last:30){nodes{author{login} commit{oid} submittedAt body}}
   comments(last:30){nodes{author{login} updatedAt body}}}
  object(oid:$sha){... on Commit{committedDate statusCheckRollup{contexts(first:100){pageInfo{hasNextPage} nodes{__typename
-  ... on CheckRun{name status conclusion title completedAt}
-  ... on StatusContext{context state description createdAt}}}}
+  ... on CheckRun{name status conclusion title completedAt checkSuite{app{slug}}}
+  ... on StatusContext{context state description createdAt creator{login}}}}
   checkSuites(first:100){pageInfo{hasNextPage} nodes{status conclusion workflowRun{workflow{name}} checkRuns(first:1){totalCount}}}}}}}'
 
 # Prints the failure text of a response that counts as a failed poll, else nothing.
@@ -209,6 +209,11 @@ def notice($skipped):
 # Only the first line: a real notice opens with its phrase, and a summary below it may quote code.
 def body_notice: (split("\n")[0] // "") | notice(null);
 
+def bot_check($b):
+  $b.check_run != null and .name == $b.check_run and (.checkSuite.app.slug // "") == $b.login;
+def bot_status($b):
+  $b.status != null and .context == $b.status.context and (.creator.login // "" | sub("\\[bot\\]$"; "")) == $b.login;
+
 .data.repository as $repo
 | $repo.pullRequest as $pr
 | ($repo.object.committedDate // null) as $committed
@@ -223,7 +228,7 @@ def body_notice: (split("\n")[0] // "") | notice(null);
        else empty end)
   ] as $checks
 | def bot($b; $since; $posts):
-    ([$checks[] | select($b.status != null and .context == $b.status.context)] | last) as $status
+    ([$checks[] | select(bot_status($b))] | last) as $status
     | [$pr.reviews.nodes // [] | .[] | select(author == $b.login and .commit.oid == $sha)] as $reviews
     | [$pr.comments.nodes // [] | .[]
        | select(author == $b.login and $committed != null and (.updatedAt | epoch) >= ($committed | epoch))] as $comments
@@ -233,10 +238,10 @@ def body_notice: (split("\n")[0] // "") | notice(null);
          | {kind: (.description // "" | notice($b.status.skipped)), text: .description}),
         ($reviews[], $comments[] | select($b.status == null and (.submittedAt // .updatedAt | fresh($since)))
          | {kind: (.body // "" | body_notice), text: .body}),
-        ($checks[] | select($since == null and $b.check_run != null and .name == $b.check_run
+        ($checks[] | select($since == null and bot_check($b)
            and .status == "COMPLETED" and .conclusion == "SKIPPED")
          | {kind: "rerequest", text: "\(.name) check run skipped"}),
-        ($checks[] | select($b.check_run != null and .name == $b.check_run and .status == "COMPLETED"
+        ($checks[] | select(bot_check($b) and .status == "COMPLETED"
            and (.title // "" | notice($b.status.skipped)) != null and (.completedAt | fresh($since)))
          | {kind: (.title | notice($b.status.skipped)), text: .title}),
         ($cr.limit | select($b.history == true and . != null and (.at | fresh($since)))
@@ -244,13 +249,13 @@ def body_notice: (split("\n")[0] // "") | notice(null);
       | select(.kind != null) ] as $notices
     | ( ($status != null and $status.state == "SUCCESS"
          and ($status.description // "" | contains($b.status.settled)))
-        or ($b.check_run != null and any($checks[]; .name == $b.check_run and .status == "COMPLETED"
-           and .conclusion != "SKIPPED" and (.title // "" | notice($b.status.skipped)) == null))
+        or any($checks[]; bot_check($b) and .status == "COMPLETED"
+           and .conclusion != "SKIPPED" and (.title // "" | notice($b.status.skipped)) == null)
         or ($b.review_on_sha == true and any($reviews[]; .body // "" | body_notice == null))
       ) as $settled
-    | (any($checks[]; .name == $b.check_run and .status != "COMPLETED") or $status.state == "PENDING") as $progress
+    | (any($checks[]; bot_check($b) and .status != "COMPLETED") or $status.state == "PENDING") as $progress
     | ($status != null or ($reviews | length) > 0 or ($comments | length) > 0
-       or ($b.check_run != null and any($checks[]; .name == $b.check_run))) as $seen
+       or any($checks[]; bot_check($b))) as $seen
     | ([$notices[] | select(.kind == "out-of-credits")] | first) as $credits
     | ([$notices[] | select(.kind == "rate-limited")] | first) as $limited
     | ([$notices[] | select(.kind == "rerequest")] | first) as $rerequest
@@ -267,10 +272,11 @@ def body_notice: (split("\n")[0] // "") | notice(null);
     | . + {seen: $seen, progress: $progress};
   # When a history bot reported a completed review of the SHA, from its check run or status.
   def reviewed_at($b):
-    [ ($checks[] | select($b.check_run != null and .name == $b.check_run and .status == "COMPLETED"
+    [ ($checks[] | select(bot_check($b) and .status == "COMPLETED"
         and .conclusion == "SUCCESS" and (.title // "" | notice($b.status.skipped)) == null) | .completedAt),
-      ($checks[] | select($b.status != null and .context == $b.status.context and .state == "SUCCESS"
-        and (.description // "" | contains($b.status.settled))) | .createdAt) ] | first;
+      ($checks[] | select(bot_status($b) and .state == "SUCCESS"
+        and (.description // "" | contains($b.status.settled))) | .createdAt) ]
+    | map(select(. != null)) | if length == 0 then null else max_by(epoch) end;
   [$bots[] as $id | {id: $id} + bot($registry[$id]; $rerequested[$id] // null; $id | IN($posting[]))] as $botstates
 | [$required[] | . as $name | select(any($checks[]; .label == $name) | not)] as $missing
 | ($grace_over or ($required | length) > 0) as $may_settle
@@ -416,14 +422,14 @@ cr=$CR_UNKNOWN cr_read='' cr_error='' verdict='' rerequested='{}'
 
 member() { jq -e --arg b "$1" 'any(.[]; . == $b)' <<<"$2" >/dev/null; }
 
-# Reads CodeRabbit's reviews, review comments, and issue comments, every page,
-# and sets $cr to coderabbit.ts's answer for <head-sha>, with the completed review
-# the last poll saw on it. Returns 1 with $cr_error set when a read or the
+# Reads CodeRabbit's reviews, review comments, issue comments, and commits, every
+# page, and sets $cr to coderabbit.ts's answer for <head-sha>, with the completed
+# review the last poll saw on it. Returns 1 with $cr_error set when a read or the
 # decision fails, and leaves $cr as it was. An unanswered `@coderabbitai review`
 # counts as this run's re-request, so no restart posts a second one.
 coderabbit_history() {
   local path rc out at
-  for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments"; do
+  for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments" "pulls/$pr/commits"; do
     rc=0
     gh api --paginate "repos/$repo/$path" >"$work/${path//\//-}" 2>"$errfile" || rc=$?
     if [ "$rc" != 0 ]; then
@@ -436,9 +442,11 @@ coderabbit_history() {
   rc=0
   out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
     jq -n --arg head "$sha" --argjson at "$at" --argjson registry "$BOTS" \
-      --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" --slurpfile issues "$work/issues-$pr-comments" \
+      --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
+      --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
       '{head: $head, login: $registry.coderabbit.login, pattern: $registry.coderabbit.own_severity,
-        reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add), headReviewedAt: $at}' |
+        reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add),
+        commits: ($commits | add), headReviewedAt: $at}' |
       node "$here/coderabbit.ts"; } 2>"$errfile") || rc=$?
   if [ "$rc" != 0 ] || ! jq -e '.owed | IN("first", "fix", "none")' <<<"$out" >/dev/null 2>&1; then
     cr_error="cannot verify CodeRabbit review history: $(tr '\n' ' ' <"$errfile")"

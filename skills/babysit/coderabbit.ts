@@ -2,15 +2,16 @@
 // review, retry after a rate limit, or pass the final check.
 //
 // Usage: node coderabbit.ts < input.json
-// Input: {head, login, pattern, reviews, comments, issueComments, headReviewedAt}
-//   reviews, comments and issueComments are the pull request's REST reviews,
-//   review comments and issue comments, every page; pattern is the own_severity
-//   regular expression from watch.sh's BOTS; headReviewedAt is the time
-//   CodeRabbit's check run or status reported a completed review of <head>, or null.
+// Input: {head, login, pattern, reviews, comments, issueComments, commits, headReviewedAt}
+//   reviews, comments, issueComments and commits are the pull request's REST
+//   reviews, review comments, issue comments and commits, every page; pattern
+//   is the own_severity regular expression from watch.sh's BOTS; headReviewedAt
+//   is the time CodeRabbit's check run or status reported a completed review of
+//   <head>, or null.
 // Output, one JSON line:
 //   owed: "first" while CodeRabbit has never reviewed the pull request, "fix"
 //     while a finding it labeled Critical or Major has no clean CodeRabbit review
-//     of another commit after it, else "none".
+//     of a later commit after it, else "none".
 //   obligation: that finding's {commit, at}, or null.
 //   limit: the rate-limit notice for <head> that no review of <head> has answered,
 //     as {at, text, retryAt}, where retryAt is the notice's time plus its wait plus
@@ -41,11 +42,11 @@ const time = (value: unknown) => {
   const ms = typeof value === 'string' ? Date.parse(value) : NaN
   return Number.isNaN(ms) ? null : ms
 }
-const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString().replace(/\.000Z$/, 'Z'))
+const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z'))
 const isItem = (value: unknown): value is Item => typeof value === 'object' && value !== null && !Array.isArray(value)
 const author = (item: Item) => (isItem(item.user) ? text(item.user.login).replace(/\[bot\]$/, '') : '')
 // A short SHA from an overflow comment names the same commit as its full SHA.
-const same = (a: string, b: string) => a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a))
+const same = (a: string, b: string) => a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a))
 const latest = (times: (number | null)[]) =>
   times.reduce<number | null>((max, at) => (at !== null && (max === null || at > max) ? at : max), null)
 
@@ -114,6 +115,10 @@ function decide(input: Item) {
   const inline = items(input, 'comments').filter((item) => mine(item) && item.in_reply_to_id == null)
   const all = items(input, 'issueComments')
   const issueComments = all.filter(mine)
+  const commits = items(input, 'commits').map((item) => ({
+    sha: text(item.sha),
+    at: isItem(item.commit) && isItem(item.commit.committer) ? time(item.commit.committer.date) : null,
+  }))
 
   const findings: Event[] = []
   const events: Event[] = []
@@ -128,25 +133,44 @@ function decide(input: Item) {
     if (COMPLETED.includes(text(review.state))) events.push({ commit: text(review.commit_id), at })
   }
   for (const comment of inline) add(text(comment.original_commit_id) || text(comment.commit_id), time(comment.created_at), text(comment.body))
+  let headOverflow = false
   const limits: { at: number | null; heads: string[]; waitMs: number | null }[] = []
   for (const comment of issueComments) {
     const body = text(comment.body)
-    const overflow = overflowCommit(body)
-    if (overflow !== null) add(overflow, time(comment.created_at), body)
+    const overflow = major(body) ? overflowCommit(body) : null
+    if (overflow !== null) {
+      add(overflow, time(comment.created_at), body)
+      if (same(overflow, head)) headOverflow = true
+    }
     const covered = cleanSummary(body)
     if (covered !== null) events.push({ commit: covered, at: time(comment.updated_at) })
     const limit = rateLimit(body)
     if (limit !== null) limits.push({ at: time(comment.updated_at ?? comment.created_at), ...limit })
   }
   const headReviewedAt = time(input.headReviewedAt)
-  if (input.headReviewedAt != null) events.push({ commit: head, at: headReviewedAt })
+  if (headReviewedAt !== null) events.push({ commit: head, at: headReviewedAt })
 
   // A review is clean when no source labels a Critical or Major on its commit,
-  // so a clean review is always of another commit than the finding it follows.
+  // and covers a finding only when it arrived later and covers a later commit
+  // in the pull request's commit history (or the current head).
   const clean = events.filter((event) => !findings.some((finding) => same(finding.commit, event.commit)))
-  const open = findings.filter(
-    (finding) => !clean.some((event) => event.at !== null && finding.at !== null && event.at > finding.at),
-  )
+  const truncated = commits.length >= 250 && !commits.some((commit) => same(commit.sha, head))
+  const lastCommit = (sha: string) => {
+    for (let i = commits.length - 1; i >= 0; i--) if (same(commits[i].sha, sha)) return i
+    return -1
+  }
+  const covers = (event: Event, finding: Event) => {
+    if (event.commit === '' || event.at === null || finding.at === null || event.at <= finding.at) return false
+    if (same(finding.commit, head)) return false
+    if (same(event.commit, head)) return true
+    if (finding.commit === '') return false
+    const fPos = lastCommit(finding.commit)
+    const ePos = commits.findIndex((commit) => same(commit.sha, event.commit))
+    if (fPos >= 0) return ePos >= 0 ? ePos > fPos : truncated
+    if (ePos >= 0) return commits[ePos].at !== null && commits[ePos].at > finding.at
+    return true
+  }
+  const open = findings.filter((finding) => !clean.some((event) => covers(event, finding)))
   // The latest open finding, where a finding with no time counts as the latest.
   const obligation = open.reduce<Event | null>(
     (last, finding) => (last === null || (last.at !== null && (finding.at === null || finding.at > last.at)) ? finding : last),
@@ -177,10 +201,7 @@ function decide(input: Item) {
     requestedAt: requestedAt !== null && (answered === null || requestedAt > answered) ? iso(requestedAt) : null,
     head: {
       reviews: reviews.some((review) => text(review.commit_id) === head && major(text(review.body))),
-      overflow: issueComments.some((comment) => {
-        const body = text(comment.body)
-        return (body.includes(`coderabbit-collapsed-overflow:v1:${head}`) || body.includes(`for \`${head.slice(0, 7)}\``)) && major(body)
-      }),
+      overflow: headOverflow,
       posted: inline.some((comment) => text(comment.original_commit_id) === head && major(text(comment.body))),
       moved: inline.filter((comment) => text(comment.commit_id) === head && major(text(comment.body))).map((comment) => comment.id),
     },

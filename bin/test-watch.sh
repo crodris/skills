@@ -3,10 +3,11 @@
 # fixture responses in order, one per poll with the last one repeating, and
 # logs every call. A poll's fixture is N.json, or N.err to fail with that
 # stderr text, and comment.err makes every `gh pr comment` fail the same way.
-# `gh api --paginate` of a pull request's review comments, reviews, or issue
-# comments prints pr-comments.json, pr-reviews.json, or pr-issue-comments.json,
-# else an empty list, or N.<that name> after the Nth poll when it exists, and
-# pr-comments.err makes it fail with that stderr text.
+# `gh api --paginate` of a pull request's review comments, reviews, issue
+# comments, or commits prints pr-comments.json, pr-reviews.json,
+# pr-issue-comments.json, or pr-commits.json, else an empty list, or N.<that
+# name> after the Nth poll when it exists, and pr-comments.err makes it fail
+# with that stderr text.
 # `gh api` of the base's rulesets prints rules.json, else an empty list; of its
 # branch protection prints protection.json, else fails with HTTP 404; and of a
 # compare prints compare.json, else no files.
@@ -46,7 +47,7 @@ printf '%s\n' "$*" >> "$FIXTURES/gh.log"
 if [ "$1 $2" = "pr comment" ] && [ -e "$FIXTURES/comment.err" ]; then cat "$FIXTURES/comment.err" >&2; exit 1; fi
 if [ "$1 $2" = "api --paginate" ]; then
   if [ -e "$FIXTURES/pr-comments.err" ]; then cat "$FIXTURES/pr-comments.err" >&2; exit 1; fi
-  case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
+  case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; */commits) f=pr-commits.json ;; *) f=none ;; esac
   n=$(cat "$FIXTURES/polls" 2>/dev/null || echo 0)
   if [ -e "$FIXTURES/$n.$f" ]; then f=$n.$f; fi
   if [ -e "$FIXTURES/$f" ]; then cat "$FIXTURES/$f"; else echo '[]'; fi
@@ -94,11 +95,29 @@ STUB
 chmod +x "$tmp/bin/gh"
 PATH="$tmp/bin:$PATH"
 
-check_run() { jq -cn --arg n "$1" --arg s "$2" --arg c "${3:-}" --arg title "${4:-}" --arg at "${5:-2020-01-01T00:05:00Z}" \
-  '{__typename: "CheckRun", name: $n, status: $s, conclusion: (if $c == "" then null else $c end),
-    title: (if $title == "" then null else $title end), completedAt: $at}'; }
-status() { jq -cn --arg c "$1" --arg s "$2" --arg d "$3" --arg t "${4:-2020-01-01T00:05:00Z}" \
-  '{__typename: "StatusContext", context: $c, state: $s, description: $d, createdAt: $t}'; }
+check_run() {
+  local app=${6:-}
+  if [ -z "$app" ]; then
+    case $1 in CodeRabbit) app=coderabbitai ;; "Greptile Review") app=greptile-apps ;; *) app=github-actions ;; esac
+  fi
+  jq -cn --arg n "$1" --arg s "$2" --arg c "${3:-}" --arg title "${4:-}" --arg at "${5:-2020-01-01T00:05:00Z}" --arg app "$app" \
+    '{__typename: "CheckRun", name: $n, status: $s, conclusion: (if $c == "" then null else $c end),
+      title: (if $title == "" then null else $title end), completedAt: $at,
+      checkSuite: (if $app == "none" then null else {app: {slug: $app}} end)}'
+}
+status() {
+  local creator=${5:-}
+  if [ -z "$creator" ]; then
+    case $1 in CodeRabbit) creator=coderabbitai ;; *) creator=ci ;; esac
+  fi
+  jq -cn --arg c "$1" --arg s "$2" --arg d "$3" --arg t "${4:-2020-01-01T00:05:00Z}" --arg creator "$creator" \
+    '{__typename: "StatusContext", context: $c, state: $s, description: $d, createdAt: $t,
+      creator: (if $creator == "none" then null else {login: $creator} end)}'
+}
+# pr_commits <sha>@<date>...: pull request commits in order, oldest to newest.
+pr_commits() {
+  printf '%s\n' "$@" | jq -Rn '[inputs | split("@") | {sha: .[0], commit: {committer: {date: .[1]}}}]' > "$dir/pr-commits.json"
+}
 review() { jq -cn --arg l "$1" --arg o "$2" --arg b "$3" \
   '{author: {login: $l}, commit: {oid: $o}, submittedAt: "2020-01-01T00:05:00Z", body: $b}'; }
 # suite <slug> <status> [workflow-name] [conclusion] [check-run-count]
@@ -1498,5 +1517,89 @@ echo "HTTP 502" > "$dir/threads.err"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 clean_bots
 expect_exit "--require-clean-bots reads no review threads for a Minor" 0
+
+# A late clean review or summary of an older commit never clears a Major on a newer commit.
+case_dir
+pr_commits "$OLD@2020-01-01T00:00:30Z" "$MID@2020-01-01T00:01:30Z" "$SHA@2020-01-01T00:04:00Z"
+cr_inline "$MID" 2020-01-01T00:02:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "a late clean review of an older commit does not clear a Major on a newer commit" 6
+rm "$dir/polls"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "--rerequest accepts a Major on a newer commit despite a late clean review of an older commit" 0
+expect_count "the newer Major re-request posts once" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+pr_commits "$OLD@2020-01-01T00:00:30Z" "$MID@2020-01-01T00:01:30Z" "$SHA@2020-01-01T00:04:00Z"
+cr_inline "$MID" 2020-01-01T00:02:00Z "$CR_MAJOR"
+summary_clean "$OLD" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "an edited clean summary of an older commit does not clear a Major on a newer commit" 6
+
+case_dir
+pr_commits "$OLD@2020-01-01T00:00:30Z" "$SHA@2020-01-01T00:04:00Z"
+cr_inline "$MID" 2020-01-01T00:02:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "a late clean review of an ancestor commit does not clear a Major on an amended commit" 6
+
+case_dir
+ORPHAN=5555555555555555555555555555555555555555
+pr_commits "$MID@2020-01-01T00:01:30Z" "$SHA@2020-01-01T00:04:00Z"
+cr_inline "$MID" 2020-01-01T00:02:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$ORPHAN" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "a late clean review of an abandoned commit does not clear a Major on an active commit" 6
+
+case_dir
+cr_inline "$SHA" 2020-01-01T00:02:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a late clean review of an older commit does not settle a rate limit after a Major on the head" 6
+
+case_dir
+pr_commits "$OLD@2020-01-01T00:00:30Z" "$MID@2020-01-01T00:02:30Z" "$SHA@2020-01-01T00:04:00Z"
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$MID" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+clean_bots
+expect_exit "a clean review of a strictly later commit in PR order still clears an older Major" 0
+
+# A check run or status context from another app or user cannot spoof CodeRabbit.
+case_dir
+marked_pr "$SHA" | jq --argjson cr "$(check_run CodeRabbit COMPLETED SUCCESS Finished 2020-01-01T00:07:00Z github-actions)" \
+  '.data.repository.object.statusCheckRollup = {contexts: {nodes: [$cr]}}' > "$dir/1.json"
+clean_bots
+expect_exit "a workflow job named CodeRabbit cannot satisfy a marked pull request" 6
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+clean_bots
+expect_exit "a workflow job named CodeRabbit cannot clear an open Major" 6
+
+case_dir
+marked_pr "$SHA" | jq --argjson st "$(status CodeRabbit SUCCESS "Review completed" 2020-01-01T00:07:00Z someone)" \
+  '.data.repository.object.statusCheckRollup = {contexts: {nodes: [$st]}}' > "$dir/1.json"
+clean_bots
+expect_exit "a commit status named CodeRabbit from another creator cannot satisfy a marked pull request" 6
+
+# Non-Major issue comments never count as clean reviews, even if they mention a commit SHA.
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+jq -n --arg o "$OLD" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:03:00Z", body: ("Walkthrough note for `" + $o[0:7] + "`.")}]' > "$dir/pr-issue-comments.json"
+clean_bots
+expect_exit "a CodeRabbit issue comment mentioning a SHA without a clean summary cannot satisfy a marked pull request" 6
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+jq -n --arg m "$MID" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:03:00Z", body: ("Walkthrough note for `" + $m[0:7] + "`.")}]' > "$dir/pr-issue-comments.json"
+clean_bots
+expect_exit "a CodeRabbit issue comment mentioning a SHA cannot clear an open Major" 6
+jq -n --arg m "$MID" --arg b "$CR_MINOR" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:03:00Z", body: ("<!-- coderabbit-collapsed-overflow:v1:" + $m + ":0 -->\n" + $b + "\n\nMinor overflow.")}]' > "$dir/pr-issue-comments.json"
+clean_bots
+expect_exit "a Minor-only overflow comment alone does not count as a clean review" 6
 
 [ "$failures" = 0 ]
