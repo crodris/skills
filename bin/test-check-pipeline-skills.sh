@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Git Bash's ln -s copies unless asked for real links, which Windows allows in
+# Developer Mode. macOS and Linux ignore the variable.
+export MSYS=winsymlinks:nativestrict
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-pipeline-skills.sh"
 failures=0
@@ -54,6 +57,13 @@ printf 'local edit\n' >> "$dir/installed/other/SKILL.md"
 expect "changed optional install fails" 1 "$dir"
 
 dir=$(scratch)
+# shellcheck disable=SC2016 # the backticks are Markdown, not command substitution
+printf '| Use | Skill | Source |\n|---|---|---|\n| Required | `demo`, `other` | someone/demo |\n' \
+  > "$dir/repo/skills/frontend-design-pipeline/SKILL.md"
+printf 'local edit\n' >> "$dir/installed/other/SKILL.md"
+expect "changed file in a later skill of the row fails" 1 "$dir"
+
+dir=$(scratch)
 mv "$dir/installed/other" "$dir/uninstalled"
 omit_optional_entry "$dir"
 expect "absent optional skill passes" 0 "$dir"
@@ -75,6 +85,12 @@ expect "skill missing from the lock file fails" 1 "$dir"
 dir=$(scratch)
 omit_optional_entry "$dir"
 expect "optional files without a lock entry fail" 1 "$dir"
+
+dir=$(scratch)
+rm -rf "$dir/installed/other"
+ln -s "$dir/nowhere" "$dir/installed/other"
+omit_optional_entry "$dir"
+expect "a dangling optional link without a lock entry fails" 1 "$dir"
 
 dir=$(scratch)
 table="$dir/repo/skills/frontend-design-pipeline/SKILL.md"

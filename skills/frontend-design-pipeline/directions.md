@@ -41,7 +41,7 @@ Remove tool names, reference labels, model names, and identifying filenames from
 Use `html-comms` for one private comparison, with desktop and phone views for each option.
 Show comparable views side by side and stack them on narrow screens.
 Keep mocks at their actual viewport widths in scaled frames and allow full-size inspection.
-The size limit applies to the comparison page outside the mocks.
+The 100 KB cap covers the comparison page, not the mocks.
 Without `html-comms`, use the harness's private publisher or report an unpublished local path if unavailable.
 
 When the user requests a council directly or through standing instructions, follow the council skill's `quick.md` once on the anonymous views.
