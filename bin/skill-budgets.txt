@@ -1,7 +1,8 @@
 # Word budgets read by bin/check-skill-size.sh. AGENTS.md says when to change them.
-skills/babysit/bots.md 1267
+skills/babysit/bots.md 1392
+skills/babysit/coderabbit.md 725
 skills/babysit/per-commit.md 243
-skills/babysit/SKILL.md 1911
+skills/babysit/SKILL.md 2054
 skills/council/SKILL.md 1079
 skills/council/quick.md 390
 skills/execute/agents.md 309
@@ -32,13 +33,13 @@ skills/file-pr/SKILL.md 1007
 skills/frontend-design-pipeline/directions.md 443
 skills/frontend-design-pipeline/SKILL.md 449
 skills/html-comms/SKILL.md 687
-skills/land/SKILL.md 1257
+skills/land/SKILL.md 1273
 skills/prove/drive.md 361
 skills/prove/SKILL.md 885
-skills/review-loop/before-push.md 457
+skills/review-loop/before-push.md 460
 skills/review-loop/lanes.md 611
-skills/review-loop/models.md 976
-skills/review-loop/SKILL.md 1642
+skills/review-loop/models.md 1123
+skills/review-loop/SKILL.md 1718
 skills/review/SKILL.md 2110
 skills/review/ui.md 2580
 skills/rewrite/setup.md 1101
@@ -46,11 +47,12 @@ skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
 skills/scaffold/SKILL.md 1100
 skills/full-send/boundary.md 1276
-skills/full-send/simplify.md 1101
+skills/full-send/simplify.md 1116
 skills/full-send/config.md 648
-skills/full-send/SKILL.md 1799
+skills/full-send/SKILL.md 1838
 skills/full-stop/SKILL.md 102
 skills/quick-send/SKILL.md 95
+skills/full-send/recovery.md 462
 skills/full-send/quick.md 888
 skills/verification-audit/SKILL.md 942
 skills/worktree-setup/SKILL.md 272

@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.5.1
+version: 5.7.0
 ---
 
 # Review loop
@@ -23,7 +23,16 @@ Round 1 (`first` pass) reads the whole diff against `origin/<base>` with one uni
 5. **Formal and verify-skill drift**: when the repository has formal specs (`*.tla`, `formal/`, or `formal-paths`), report modified modeled state transitions or invariants whose spec was not updated as `major`; when it has a `verify-*` skill with `features/`, report an added or removed user-facing surface whose feature map was not updated as `major`.
 6. **Security and one-way doors**: for steps that run commands, read untrusted input (forks, pull request, issue, or review text), touch secrets, auth, permissions, or destructive git ops (`reset`, force push, delete, `--admin`), or change schemas, migrations, or persisted formats, check injection, guards, and rollback safety (adding `lanes.md`'s security brief rules on High-risk diffs).
 
-A later pass (`fixes`, `base merge`, or `base rebase`) runs on the confirm model that `lanes.md` selects, reading only the delta and open finding IDs: `fixes` reads the fix commits, `base merge` reads `git show --remerge-diff <merge-sha>`, and `base rebase` reads the `git range-diff` recorded for the rebase.
+Ask each Round 1 Fable and Astra reviewer for an independent merge assessment with evidence.
+Name affected callers, likely regressions and their impact, whether a revert restores behavior and data, and which tests cover those risks.
+End with `<fable|astra>:<effort>:<full-sha>:<low|medium|high>:<merge|wait>` in lowercase.
+Choose `low:merge` only for contained, reversible changes with adequate coverage and no blocking finding.
+Keep the verdict and supporting evidence with the actual dispatch in the ledger.
+
+A later pass runs the confirm model from `lanes.md` on open finding IDs and the delta only.
+For `fixes`, read the fix commits.
+For `base merge`, read `git show --remerge-diff <merge-sha>`.
+For `base rebase`, read the recorded `git range-diff`.
 A push carrying both fixes and a base update reads both.
 On a `fixes` pass, the reviewer also checks whether the same defect exists in any sibling path the pull request changes against `origin/<base>`, and reports whether each open finding ID is `resolved` or `still open` with evidence.
 A base update with no conflicts and a `fold` pass after autosquash (identical tree) need no reviewer call.
@@ -36,11 +45,12 @@ Describe each as `review-loop: <Role> <the SHA's first 7 characters>`, such as `
 Brief each with the full SHA, `git diff --stat "origin/$base...<sha>"`, what changed and why, the verify status, the severity definitions below quoted word for word, and the read-only rule: read the change with `git show <sha>:<path>` and rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code (tests, builds, or scripts), and never write files, push, post, merge, or modify the pull request.
 
 A reviewer that returns nothing usable, or ends on an error or timeout, follows `models.md`'s Fallback section.
+Require the report check in `models.md` before triage of each dispatch.
 Record one usage line per reviewer call in the ledger (`U<n> <role> (<model>) <sha7>: <usage>`), recording the usage `models.md` gives for Codex models and the subagent tool's `tokens=<n>` (or `not exposed`) for others.
 
 ## Triage
 
-1. Collect findings from every surface: the reviewers, inline comments, summary comments, review bodies, and bot summaries in the pull request body.
+1. Collect findings from every surface: the reviewers, inline comments, summary comments, review bodies, bot summaries in the pull request body, and any simplifier findings the caller passed.
    Read inline threads as the GraphQL calls section of `../babysit/bots.md` says, and skip resolved or outdated threads.
 2. Re-read the head, and when it is no longer the pinned SHA, discard every result except the usage lines and return `RESTART`.
 3. When another pull request already makes this one obsolete, return `BLOCKED` naming it, and ask before closing this one.
