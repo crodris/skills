@@ -110,7 +110,7 @@ It runs best in T3 Code, which starts members across Claude, Codex, and Antigrav
 
 ### frontend-design-pipeline (v1.4.0)
 
-`frontend-design-pipeline` compares two or three layouts using your real content and includes the current page when available.
+`frontend-design-pipeline` compares two layouts, plus the current page when available, using your real content.
 It checks phone and desktop mocks before you choose, then builds and verifies your pick with [Impeccable](https://github.com/pbakaus/impeccable).
 A layout choice preserves your design system.
 Routine edits and supplied final designs skip the comparison.
