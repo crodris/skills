@@ -62,14 +62,14 @@ Before independent review, `full-send` runs the [simplify pass](skills/full-send
 It runs for changes over 40 code lines outside `light-paths` unless `simplify: none` is set.
 It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
 The simplifier checks the implementation against the request and fixes defects with regression checks that fail before the fix and pass afterward.
-Cleanup preserves behavior, and the review loop triages remaining findings.
+Cleanup preserves behavior, and the review loop or babysit triages remaining findings, even when no commit is kept.
 The branch keeps the simplifier's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
 Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 
 Each review round needs a finished report from every assigned reviewer on the same commit before triage.
 When a shipping delegate that shares the parent's checkout finishes without a result, the T3 parent can [resume the first unfinished step](skills/full-send/recovery.md) up to twice.
-It reuses completed reports and stops on pending approvals or uncertain writes.
+It resumes in the checkout the delegate last recorded, reuses completed reports, and stops on pending approvals or uncertain writes.
 
 Before pushing, `review-loop` routes the diff by risk tier: Small / light and Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
 Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).
@@ -90,11 +90,11 @@ Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that move
 CodeRabbit reviews each pull request once.
 `babysit` asks it again only after it labels a finding Critical or Major, and a clean CodeRabbit review of a later commit ends that requirement.
 `watch.sh` reads CodeRabbit's reviews, inline comments, overflow comments, summary, and checks on each commit since the pull request opened through `coderabbit.ts` to decide whether a review is owed, so a skipped or rate-limited review that is not owed never blocks or spends a request.
-If CodeRabbit rate-limits its first review, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
+If CodeRabbit rate-limits its first review on a pull request of at most 100 commits, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
 The review requirement stays on the pull request across fixes and restarts until CodeRabbit reviews any commit.
 Sensitive changes, migrations, irreversible changes, and every required re-review still need CodeRabbit, even on low-risk changes.
-When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, and `watch.sh` never posts a second request for the same notice.
+When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, or retries at once when that time has passed, and `watch.sh` never posts a second request for the same notice.
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
 The skills need a git remote, an authenticated GitHub CLI, `jq`, and Node 22.18 or later for the review, recovery and CodeRabbit checks.

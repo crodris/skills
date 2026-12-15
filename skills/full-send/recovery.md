@@ -3,7 +3,7 @@
 The T3 parent owns recovery across all shipping delegates for one request.
 On first dispatch, record the task ID, mode, branch, checkout and zero recoveries in the parent thread.
 On restart, read that record and the last attempt before acting.
-Ask the child to record each completed stage, commit, review dispatch and outstanding action in its thread before yielding.
+Ask the child to record each completed stage, commit, review dispatch, checkout change and outstanding action in its thread before yielding.
 Use the command's own completion notice for tests.
 A separate monitor can keep a finished delegate waiting and prevent the parent from receiving its result.
 Follow each dispatch's `next` without polling.
@@ -33,7 +33,9 @@ Follow each dispatch's `next` without polling.
 5. For a delegate started with `isolation: "worktree"`, report its worktree path and last completed step, and stop, since `delegate_task` cannot reopen another child's worktree.
    Record the source run ID and attempt `n` before dispatch.
    Automatically start a fresh Opus `delegate_task` with `clientRequestId` set to `<original-task-id>:recover:<n>`.
-   Reuse the parent's checkout, which the original delegate shared, and the same mode.
+   Reuse the checkout the original delegate last recorded, such as a worktree that Settle the branch made, and name its path in the brief.
+   Stop and report when that checkout is missing or not on the recorded branch.
+   Keep the same mode.
    Pass the original brief, verified state, prior thread references, ledger, review budgets and next step.
    Resume there, preserving valid proof and completed reviews for the same SHA.
    Repeat only missing work and never skip a gate.

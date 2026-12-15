@@ -15,7 +15,9 @@ watch.sh's `BOTS` registry carries the Login, Settled, and Re-request columns, s
 CodeRabbit owes its first review until it reviews any commit of the pull request.
 After that it owes a review only while a Critical or Major it labeled in a review, inline comment, or overflow comment has no clean CodeRabbit review of a later commit.
 Resolving its thread never ends that.
-`watch.sh` decides this through `coderabbit.ts`, and a read it cannot make fails the run.
+`watch.sh` decides this through `coderabbit.ts`.
+A history read that fails at the start, before a post, or in the final check ends the run with exit 5.
+One that fails while polling only logs the error, keeps the last answer, and prints no fallback candidate or retry line.
 
 ## Which bots are present
 

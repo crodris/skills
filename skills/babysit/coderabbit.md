@@ -59,11 +59,17 @@ watch.sh prints `coderabbit retry: <time> in <seconds>s, id <id>` on exit 6 when
 On exit 4, the same line means a later reset kept `--retry coderabbit` from posting before the deadline.
 Without that line or outside T3 Code, follow Retry in `bots.md`.
 
+When `<seconds>` is 0, the time has passed, so schedule nothing and rerun watch.sh once on the same SHA with `--retry coderabbit`.
+A second past time for this head is `BLOCKED`.
+
 Call `list_scheduled_tasks`.
 Return `BLOCKED` without scheduling if the id already exists or the run section records two retries for this head.
 Call `schedule_task` with title and `clientRequestId` `<id>`, `schedule` `{type: "once", runAt: "<time>"}`, `bindToCurrentThread: true`, and `sendMode: "auto"`.
 Its prompt names the pull request, `<owner/name>`, the head SHA, and this run's skill, mode, and merge method, and asks that skill to resume with a babysit pass that passes `--retry coderabbit` on that SHA.
-Record the id in the run section through `../file-pr/SKILL.md`, then return `BLOCKED coderabbit retry scheduled <id> at <time>`.
+When `schedule_task` returns an error or no task, record nothing and return `BLOCKED` with its error.
+Record the id in the run section through `../file-pr/SKILL.md`.
+On its `FAIL`, call `delete_scheduled_task` with the task, and return `BLOCKED` naming both results.
+Then return `BLOCKED coderabbit retry scheduled <id> at <time>`.
 
 Before it posts, watch.sh confirms that the pull request is still open on that SHA, that CodeRabbit still owes the review, and that no request is waiting on CodeRabbit.
 When CodeRabbit no longer owes it, follow exit 2 in the exit table of `SKILL.md`.

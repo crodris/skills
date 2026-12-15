@@ -1,8 +1,8 @@
 # Word budgets read by bin/check-skill-size.sh. AGENTS.md says when to change them.
-skills/babysit/bots.md 1358
-skills/babysit/coderabbit.md 637
+skills/babysit/bots.md 1392
+skills/babysit/coderabbit.md 698
 skills/babysit/per-commit.md 243
-skills/babysit/SKILL.md 1992
+skills/babysit/SKILL.md 2007
 skills/council/SKILL.md 1079
 skills/council/quick.md 390
 skills/execute/agents.md 309
@@ -35,10 +35,10 @@ skills/html-comms/SKILL.md 687
 skills/land/SKILL.md 1273
 skills/prove/drive.md 361
 skills/prove/SKILL.md 885
-skills/review-loop/before-push.md 457
+skills/review-loop/before-push.md 460
 skills/review-loop/lanes.md 611
 skills/review-loop/models.md 1123
-skills/review-loop/SKILL.md 1712
+skills/review-loop/SKILL.md 1718
 skills/review/SKILL.md 2110
 skills/review/ui.md 2580
 skills/rewrite/setup.md 1101
@@ -46,12 +46,12 @@ skills/rewrite/SKILL.md 1786
 skills/rewrite/template.md 627
 skills/scaffold/SKILL.md 1100
 skills/full-send/boundary.md 1276
-skills/full-send/simplify.md 1101
+skills/full-send/simplify.md 1116
 skills/full-send/config.md 648
-skills/full-send/SKILL.md 1812
+skills/full-send/SKILL.md 1833
 skills/full-stop/SKILL.md 102
 skills/quick-send/SKILL.md 95
-skills/full-send/recovery.md 431
+skills/full-send/recovery.md 462
 skills/full-send/quick.md 888
 skills/verification-audit/SKILL.md 942
 skills/worktree-setup/SKILL.md 272

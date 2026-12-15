@@ -12,7 +12,9 @@
 # `gh api` of the base's rulesets prints rules.json, else an empty list; of its
 # branch protection prints protection.json, else fails with HTTP 404; and of a
 # compare prints compare.json, else no files.
-# `gh pr view` prints the first line of mergeable.txt, else nothing. `gh api` of
+# `gh pr view` of the state and head prints pr-view.txt, else "<state> <head>"
+# from the last poll's fixture; any other `gh pr view` prints the first line of
+# mergeable.txt, else nothing. `gh api` of
 # the base's workflow folder prints the files in the workflows/ fixture folder as
 # a contents listing, or fails with HTTP 404 when there is no such folder, or
 # with the text of workflows.err, or prints the text of workflows.bad as the
@@ -57,6 +59,13 @@ if [ "$1 $2" = "api --paginate" ]; then
   exit 0
 fi
 if [ "$1 $2" = "pr view" ]; then
+  case "$*" in *headRefOid*)
+    if [ -e "$FIXTURES/pr-view.txt" ]; then cat "$FIXTURES/pr-view.txt"; exit 0; fi
+    n=$(cat "$FIXTURES/polls" 2>/dev/null || echo 1)
+    while [ "$n" -gt 1 ] && [ ! -e "$FIXTURES/$n.json" ]; do n=$((n - 1)); done
+    jq -r '.data.repository.pullRequest | "\(.state) \(.headRefOid)"' "$FIXTURES/$n.json"
+    exit 0 ;;
+  esac
   if [ -e "$FIXTURES/mergeable.txt" ]; then cat "$FIXTURES/mergeable.txt"; fi
   exit 0
 fi
@@ -361,7 +370,7 @@ expect_in "the missing review names the fix and the finding" out "CodeRabbit rev
 jq -n --arg s "$fixed" '[{user:{login:"someone"},commit_id:$s,state:"APPROVED",submitted_at:"2020-01-01T00:03:00Z"},{user:{login:"coderabbitai"},commit_id:$s,state:"DISMISSED",submitted_at:"2020-01-01T00:03:00Z"}]' >> "$dir/pr-reviews.json"
 run 7 "$fixed" --repo o/r --require-clean-bots
 expect_exit "a human or dismissed review cannot cover the fix" 6
-jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED",submitted_at:"2020-01-01T00:01:00Z"}]' > "$dir/early.json"
+jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED",submitted_at:"2020-01-01T00:01:00Z",body:"Actionable comments posted: 0"}]' > "$dir/early.json"
 cat "$dir/early.json" >> "$dir/pr-reviews.json"
 run 7 "$fixed" --repo o/r --require-clean-bots
 expect_exit "a clean CodeRabbit review from before the Major does not cover it" 6
@@ -1792,6 +1801,60 @@ rm "$dir/polls" "$dir"/reads.*
 run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 0
 expect_exit "a failed read at the deadline still exits 4" 4
 expect_count "a failed read at the deadline prints no retry line" out "coderabbit retry:" 0
+
+# A CodeRabbit report on the head from before the pull request opened settles nothing.
+case_dir
+PR_CREATED=2020-01-01T00:06:00Z response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --deadline 0
+expect_exit "a CodeRabbit status from before the pull request does not settle it" 4
+PR_CREATED=2020-01-01T00:06:00Z response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED SUCCESS)" > "$dir/1.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --deadline 0
+expect_exit "a CodeRabbit check run from before the pull request does not settle it" 4
+PR_CREATED=2020-01-01T00:06:00Z response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED SUCCESS "" 2020-01-01T00:07:00Z)" > "$dir/1.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --deadline 0
+expect_exit "a CodeRabbit check run after the pull request opened settles it" 0
+
+# The pull request is read again right before a re-request, since the comment names no commit.
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+echo "OPEN $OLD" > "$dir/pr-view.txt"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "a head that moved during the history read exits 3" 3
+expect_count "a head that moved during the history read posts nothing" gh.log "pr comment" 0
+echo "CLOSED $SHA" > "$dir/pr-view.txt"
+rm "$dir/polls" "$dir/gh.log"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "a pull request closed during the history read exits 7" 7
+expect_count "a pull request closed during the history read posts nothing" gh.log "pr comment" 0
+
+# --rerequest posts only while CodeRabbit still owes the fix review.
+case_dir
+finding 0.pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0 --deadline 0
+expect_exit "a --rerequest whose Major is gone before the post waits" 4
+expect_count "a --rerequest whose Major is gone before the post posts nothing" gh.log "pr comment" 0
+
+# A review that lands while CI runs, with the same notice, is read before the candidate line.
+case_dir
+echo '[]' > "$dir/1.pr-reviews.json"
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:02:00Z COMMENTED "$CR_MINOR"
+response OPEN $SHA '[]' "$(check_run build IN_PROGRESS)" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/2.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a review read before the candidate line settles CodeRabbit" 0
+expect_count "a review read before the candidate line rules out the candidate" out "coderabbit fallback candidate" 0
+
+# A pull request over 100 commits names no candidate, since the poll reads the checks of the last 100.
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" |
+  jq '.data.repository.pullRequest.commits = {totalCount: 101, nodes: []}' > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit on a pull request over 100 commits exits 6" 6
+expect_count "a pull request over 100 commits names no fallback candidate" out "coderabbit fallback candidate" 0
 
 # A CodeRabbit that owes no review is settled, not silent.
 case_dir

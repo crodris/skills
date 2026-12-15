@@ -11,7 +11,7 @@ When `../full-send/boundary.md` itself is missing, stop and tell the user to ins
 
 When started directly, follow the Model section of `../full-send/SKILL.md` first.
 
-Inputs: a pull request number, whether the caller merges afterwards, the merge method, whether this run created the branch, and the result and ledger of a review before the push, if the caller ran one.
+Inputs: a pull request number, whether the caller merges afterwards, the merge method, whether this run created the branch, the result and ledger of a review before the push, if the caller ran one, and any simplifier findings no review triaged.
 A direct request is hold mode, and babysit itself never merges.
 With no merge method passed, read `merge-method` from `.full-send/config.md`.
 When it has none, use the one allowed method as the Merge method section of `../land/SKILL.md` says.
@@ -63,7 +63,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 | other | `BLOCKED`, quoting the verdict line. |
 
 5. If a CodeRabbit fallback is pending, follow Assess the head in `coderabbit.md` before triage.
-   Follow `review-loop`'s Triage and Fix sections with every finding.
+   Follow `review-loop`'s Triage and Fix sections with every finding, including on the first pass the caller's simplifier findings.
    On `RESTART`, restart the pass on the new head.
    A second restart in a row, from watch.sh or `review-loop`, is `BLOCKED`, since something outside this run keeps pushing.
    On `BLOCKED <reason>`, return `BLOCKED <reason>` and push nothing.

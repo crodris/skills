@@ -59,7 +59,7 @@ After a dispatch, every `SIMPLIFY` line this file returns, except `SIMPLIFY skip
 
 ## After the report
 
-Pass outstanding findings and discarded fixes to `../review-loop/SKILL.md` for triage, even on `no changes`.
+After a dispatch, every `SIMPLIFY` line this file returns, even `SIMPLIFY no changes`, carries the report's outstanding findings and any discarded fix, and the caller passes them to triage.
 
 1. When the shipping checkout's `git rev-parse HEAD`, `git branch --show-current`, or `git status --porcelain`, or the `git ls-remote` line, differs from the record, return `BLOCKED` naming what changed and the simplifier's worktree.
 2. Read the simplifier's `worktreePath` with `t3_thread_read`, and its head with `git -C "<worktreePath>" rev-parse HEAD`.
