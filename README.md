@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.5.0)
+### full-send (v5.5.1)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.

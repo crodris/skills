@@ -20,7 +20,7 @@ When `.full-send/config.md` on `origin/<base>` sets `reviewers`, it is a comma-s
 Valid slots are `small`, `standard`, `high`, and `confirm` (where `confirm` overrides the contained-fix confirm model in `lanes.md`).
 Legacy slots from older configs remain accepted: `spec` overrides `standard`, `security` overrides `high`, `final` adds one model to Round 1 of Standard and High-risk tiers if not already listed, and `standards` is ignored with an informational ledger line.
 The removed model names `sol` and `sonnet` read as `astra` and `opus`, so an older line still parses.
-When a name read this way repeats a model already in its slot, the slot keeps that model once.
+When a name read this way repeats a model already in its slot, the slot keeps that model once, at the higher of the two efforts.
 Names are lowercase, and spaces around entries, `=`, `+`, and `@` are trimmed.
 Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknown slot, unknown model, unknown effort for that model's provider, or duplicate model in one slot), use the defaults in `lanes.md`, and record an informational ledger line that says why.
 
