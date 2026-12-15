@@ -28,7 +28,7 @@ A push carrying both fixes and a base update reads both.
 On a `fixes` pass, the reviewer also checks whether the same defect exists in any sibling path the pull request changes against `origin/<base>`, and reports whether each open finding ID is `resolved` or `still open` with evidence.
 A base update with no conflicts and a `fold` pass after autosquash (identical tree) need no reviewer call.
 
-Dispatch Claude reviewers (`sonnet`, `opus`, `fable`) as `general-purpose` subagents in parallel and in the foreground, with no checkout of their own, never another agent type such as `coderabbit:code-reviewer` and never a review CLI or review skill.
+Dispatch Claude reviewers (`opus`, `fable`) as `general-purpose` subagents in parallel and in the foreground, with no checkout of their own, never another agent type such as `coderabbit:code-reviewer` and never a review CLI or review skill.
 When the parent lacks `general-purpose`, start them through `delegate_task` without `isolation`.
 Dispatch Codex (`astra`) and Antigravity (`neon`) reviewers as `models.md` says.
 Start every reviewer of one dispatch in one message so parallel models run together; keep native subagents in the foreground so reports return to the calling agent.
@@ -82,7 +82,7 @@ A copy of a fixed defect found in another file is a new finding, not going in ci
 ## Fix
 
 Apply every blocking fix (plus worthwhile contained minors on Round 1) in one batch.
-Run the fixer on `opus` when fixing a `critical` finding or a `major` on a High-risk diff (`security-paths` or `formal-paths`), and on `sonnet` otherwise.
+Run the fixer on `opus`.
 Keep the fix minimal: prefer deleting or narrowing code over adding speculative fallbacks, record `git diff --shortstat "origin/$base...HEAD"` before and after in the ledger, and trim unnecessary diff growth before committing.
 Re-check the risk tier in `lanes.md` after applying fixes.
 
