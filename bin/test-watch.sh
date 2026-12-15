@@ -1137,6 +1137,12 @@ moved_major() { jq -n --arg s "$SHA" --arg o "$1" --arg b "$CR_MAJOR" '[{id: 101
 clean_bots() { run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots; }
 
 case_dir
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+clean_bots
+expect_exit "the final gate without the fallback ignores a CodeRabbit rate limit" 0
+expect_count "the final gate without --bot prints no candidate" out "coderabbit fallback candidate" 0
+
+case_dir
 moved_major "$OLD"
 thread 101 true > "$dir/threads.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"

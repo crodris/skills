@@ -78,8 +78,9 @@
 # | 9    | --require-clean-bots found a Critical or Major bot finding still     |
 # |      | open on <head-sha> (see the option above for what counts as open)    |
 #
-# stdout gets a status line on each poll whose status changed, then one verdict
-# line. gh's stderr is passed through, never hidden.
+# stdout gets a status line on each poll whose status changed, then any
+# coderabbit fallback candidate line, then one verdict line. gh's stderr is
+# passed through, except from the review reads, which name a failure instead.
 # The first poll that finds the pull request open on <head-sha> appends
 # "<head-sha> <UTC time>" to full-send/watch.log under $XDG_STATE_HOME, or under
 # ~/.local/state when that is unset or not absolute, so a merge gate can tell

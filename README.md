@@ -82,7 +82,7 @@ Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that move
 `babysit` never resolves human review threads.
 If CodeRabbit rate-limits its first review, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
-Sensitive changes, migrations, irreversible changes, and required CodeRabbit re-reviews still need CodeRabbit.
+Sensitive changes, migrations, irreversible changes, and every later CodeRabbit review still need CodeRabbit, even on low-risk changes.
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
 The skills need a git remote, an authenticated GitHub CLI, and `jq`.
