@@ -19,6 +19,7 @@ on:
       - "bin/test-verify-each.sh"
       - "bin/test-codex-usage.sh"
       - "bin/test-pair.sh"
+      - "bin/test-extract-taste.*"
       - "bin/test-settle-branch.sh"
       - "bin/check-pipeline-skills.sh"
       - "bin/test-check-pipeline-skills.sh"
@@ -40,6 +41,7 @@ on:
       - "bin/test-verify-each.sh"
       - "bin/test-codex-usage.sh"
       - "bin/test-pair.sh"
+      - "bin/test-extract-taste.*"
       - "bin/test-settle-branch.sh"
       - "bin/check-pipeline-skills.sh"
       - "bin/test-check-pipeline-skills.sh"
@@ -92,6 +94,13 @@ jobs:
 
       - name: Check review's pair.mjs argument checks
         run: bin/test-pair.sh
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Check reference extraction in Chrome
+        run: bin/test-extract-taste.sh
 
       - name: Check check-pipeline-skills.sh against scratch repositories
         run: bin/test-check-pipeline-skills.sh
