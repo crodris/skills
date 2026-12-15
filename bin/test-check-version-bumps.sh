@@ -116,6 +116,16 @@ expect "a base that is not in the repository skips" 0 "skip: origin/main is not 
 
 check "running outside a git repository fails instead of skipping" 1 "not a git repository" main "$outside"
 
+# full-send rewrites the verify line when a command stops resolving, so pin that
+# it still runs the check on its own, for quick send pushes that skip CI.
+config="$(dirname "$SCRIPT")/../.full-send/config.md"
+if sed -n 's/^verify: //p' "$config" | grep -qE '(^| && )node bin/check-version-bumps\.ts origin/main( && | *#|$)'; then
+  echo "ok: the verify line runs the check against origin/main"
+else
+  echo "FAIL: the verify line in .full-send/config.md does not run node bin/check-version-bumps.ts origin/main"
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed." >&2
   exit 1
