@@ -30,9 +30,10 @@ Follow each dispatch's `next` without polling.
    Otherwise use `stop`.
    Only `RESUME <n> <step>` authorizes recovery.
    On `BLOCKED`, report the last completed step and what remains.
-5. Record the source run ID and attempt `n` before dispatch.
+5. For a delegate started with `isolation: "worktree"`, report its worktree path and last completed step, and stop, since `delegate_task` cannot reopen another child's worktree.
+   Record the source run ID and attempt `n` before dispatch.
    Automatically start a fresh Opus `delegate_task` with `clientRequestId` set to `<original-task-id>:recover:<n>`.
-   Reuse the same checkout and mode.
+   Reuse the parent's checkout, which the original delegate shared, and the same mode.
    Pass the original brief, verified state, prior thread references, ledger, review budgets and next step.
    Resume there, preserving valid proof and completed reviews for the same SHA.
    Repeat only missing work and never skip a gate.

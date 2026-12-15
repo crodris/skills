@@ -66,3 +66,4 @@ Its prompt names the pull request, `<owner/name>`, the head SHA, and this run's 
 Record the id in the run section through `../file-pr/SKILL.md`, then return `BLOCKED coderabbit retry scheduled <id> at <time>`.
 
 Before it posts, watch.sh confirms that the pull request is still open on that SHA, that CodeRabbit still owes the review, and that no request is waiting on CodeRabbit.
+When CodeRabbit no longer owes it, follow exit 2 in the exit table of `SKILL.md`.

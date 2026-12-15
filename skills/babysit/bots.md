@@ -34,6 +34,7 @@ Read each bot's mode from its config in that tree, or take the table's default.
 Every pass passes `--bot` for a bot that reviews every push.
 Only the first pass passes `--bot` for a first-push-only bot, and a later pass passes `--rerequest` for it when that pass's push fixed a confirmed critical or major it raised.
 watch.sh refuses `--rerequest coderabbit` unless CodeRabbit owes a review for a Critical or Major, whatever triage graded it.
+Exit 2 in the exit table of `SKILL.md` covers that refusal and the same one for `--retry coderabbit`.
 A head reviewed by a bot with `own_severity` (CodeRabbit) is clean to merge only when `watch.sh --require-clean-bots` finds no open `Critical` or `Major` finding in its review, inline comments, and overflow issue comments.
 
 ## Unavailable bot

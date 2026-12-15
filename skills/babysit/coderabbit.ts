@@ -2,12 +2,13 @@
 // review, retry after a rate limit, or pass the final check.
 //
 // Usage: node coderabbit.ts < input.json
-// Input: {head, login, pattern, reviews, comments, issueComments, commits, checks}
+// Input: {head, login, pattern, reviews, comments, issueComments, commits, checks, limitChecks}
 //   reviews, comments, issueComments and commits are the pull request's REST
 //   reviews, review comments, issue comments and commits, every page; pattern
 //   is the own_severity regular expression from watch.sh's BOTS; checks lists
 //   {commit, at}, each time CodeRabbit's check run or status reported a
-//   completed review of a commit.
+//   completed review of a commit; limitChecks lists {at}, each time its check
+//   run or status on <head> reported a rate limit.
 // Output, one JSON line:
 //   owed: "first" while CodeRabbit has never reviewed the pull request, "fix"
 //     while a finding it labeled Critical or Major has no clean CodeRabbit review
@@ -17,7 +18,8 @@
 //     as {at, text, retryAt}, where retryAt is the notice's time plus its wait plus
 //     RETRY_MARGIN_MS, or null when the notice names no wait.
 //   requestedAt: the latest `@coderabbitai review` comment after <head>'s commit
-//     time that no review of <head> or rate limit for it has answered, or null.
+//     time that no review of <head> or rate limit for it, in a summary or a check,
+//     has answered, or null.
 //   head: Critical or Major findings on <head>: review bodies and overflow
 //     comments, inline comments posted on it, and ids of inline comments that sit
 //     on it now, whose threads the caller reads.
@@ -185,7 +187,8 @@ function decide(input: Item) {
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]
   // A request made before <head> existed, or answered for it, waits on nothing.
   const headAt = commits.find((commit) => same(commit.sha, head))?.at ?? null
-  const answered = latest([headAt, lastHeadReview, ...headLimits.map((limit) => limit.at)])
+  const limitChecks = items(input, 'limitChecks').map((check) => time(check.at))
+  const answered = latest([headAt, lastHeadReview, ...headLimits.map((limit) => limit.at), ...limitChecks])
   const requestedAt = latest(
     all.filter((comment) => /^@coderabbitai\s+(full\s+)?review\b/i.test(text(comment.body).trim())).map((comment) => time(comment.created_at)),
   )

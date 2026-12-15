@@ -26,9 +26,14 @@
 # that owes none settles on any skip, rate limit, or silence, and its running
 # check still counts as pending. That read runs when a poll first shows
 # CodeRabbit unsettled, when its notice changes, every WATCH_REFRESH seconds
-# while a request is pending, right before each re-request, and in the final
-# check. A rate-limit block in CodeRabbit's summary that names <head-sha> is a
-# notice, and an unanswered `@coderabbitai review` counts as this run's post.
+# while a request is pending, right before each re-request and the deadline
+# retry line, and in the final check. A rate-limit block in CodeRabbit's summary
+# that names <head-sha> is a notice, and an unanswered `@coderabbitai review`
+# counts as this run's post. A rate limit in CodeRabbit's check run or status on
+# <head-sha> answers an earlier request, as a summary notice does. A CodeRabbit
+# check run or status counts as a review only when it completed at or after the
+# pull request's creation, so a shared commit reviewed under another pull request
+# settles nothing.
 # A rate limit on --bot coderabbit prints a fallback candidate line when
 # other bots settled, this run posted no CodeRabbit re-request, and CodeRabbit
 # owes its first review, and a retry line, "coderabbit retry: <time> in
@@ -162,7 +167,7 @@ BOTS='{
 }'
 
 QUERY='query($owner:String!,$repo:String!,$n:Int!,$sha:GitObjectID!){repository(owner:$owner,name:$repo){
- pullRequest(number:$n){state headRefOid body baseRefName baseRef{target{oid}}
+ pullRequest(number:$n){state createdAt headRefOid body baseRefName baseRef{target{oid}}
   files(first:100){pageInfo{hasNextPage} nodes{path}}
   reviews(last:30){nodes{author{login} commit{oid} submittedAt body}}
   comments(last:30){nodes{author{login} updatedAt body}}
@@ -275,7 +280,9 @@ def bot_status($b):
     | . + {seen: $seen, progress: $progress};
   # Each commit of the last 100 and the SHA on which the check run or status of a
   # history bot reported a completed review, as {commit, at}, so a review with no
-  # review object still counts after a later push.
+  # review object still counts after a later push. Only a report at or after the
+  # creation of the pull request counts, since a shared commit can carry a review
+  # of another pull request, and with no creation time none counts.
   def reviewed($b):
     [ ($pr.commits.nodes // [] | .[].commit | {oid, contexts: (.statusCheckRollup.contexts.nodes // [])}),
       {oid: $sha, contexts: $checks} ]
@@ -284,7 +291,14 @@ def bot_status($b):
             and .conclusion == "SUCCESS" and (.title // "" | notice($b.status.skipped)) == null) | .completedAt),
           (.contexts[] | select(bot_status($b) and .state == "SUCCESS"
             and (.description // "" | contains($b.status.settled))) | .createdAt) ]
-      | map(select(. != null)) | select(length > 0) | {commit: $commit, at: max_by(epoch)});
+      | map(select(. != null and $pr.createdAt != null and epoch >= ($pr.createdAt | epoch)))
+      | select(length > 0) | {commit: $commit, at: max_by(epoch)});
+  # Each time the check run or status of a history bot reported a rate limit on the SHA, as {at}.
+  def limited($b):
+    [ ($checks[] | select(bot_check($b) and .status == "COMPLETED"
+        and (.title // "" | notice($b.status.skipped)) == "rate-limited") | .completedAt),
+      ($checks[] | select(bot_status($b) and (.description // "" | notice($b.status.skipped)) == "rate-limited") | .createdAt) ]
+    | map(select(. != null) | {at: .});
   [$bots[] as $id | {id: $id} + bot($registry[$id]; $rerequested[$id] // null; $id | IN($posting[]))] as $botstates
 | [$required[] | . as $name | select(any($checks[]; .label == $name) | not)] as $missing
 | ($grace_over or ($required | length) > 0) as $may_settle
@@ -307,6 +321,7 @@ def bot_status($b):
     files_truncated: ($pr.files.pageInfo.hasNextPage == true),
     bots: ($botstates | map({(.id): .state}) | add // {}),
     reviewed: ($registry | with_entries(select(.value.history == true) | .value = reviewed(.value))),
+    limited: ($registry | with_entries(select(.value.history == true) | .value = limited(.value))),
     seen: ($botstates | map({(.id): .seen}) | add // {}),
     progress: ($botstates | map({(.id): .progress}) | add // {}),
     notices: ($botstates | map(select(.notice != null) | {(.id): .notice}) | add // {})
@@ -433,11 +448,13 @@ member() { jq -e --arg b "$1" 'any(.[]; . == $b)' <<<"$2" >/dev/null; }
 # Reads CodeRabbit's reviews, review comments, issue comments, and commits, every
 # page, and sets $cr to coderabbit.ts's answer for <head-sha>, with the completed
 # reviews the last poll saw in CodeRabbit's checks on <head-sha> and the pull
-# request's last 100 commits. Returns 1 with $cr_error set when a read or the
-# decision fails, and leaves $cr as it was. An unanswered `@coderabbitai review`
-# counts as this run's re-request, so no restart posts a second one.
+# request's last 100 commits, and the rate limits it saw in its checks on
+# <head-sha>. Returns 1 with $cr_error set when a read or the decision fails, and
+# leaves $cr as it was. An unanswered `@coderabbitai review` counts as this run's
+# re-request, so no restart posts a second one. Only a read after a poll adopts a
+# request, since a rate limit in a check answers one and only a poll reads checks.
 coderabbit_history() {
-  local path rc out at checks
+  local path rc out at checks limits
   for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments" "pulls/$pr/commits"; do
     rc=0
     gh api --paginate "repos/$repo/$path" >"$work/${path//\//-}" 2>"$errfile" || rc=$?
@@ -446,16 +463,19 @@ coderabbit_history() {
       return 1
     fi
   done
-  checks='[]'
-  [ -z "$verdict" ] || checks=$(v -c '.reviewed.coderabbit // []' | tr -d '\r')
+  checks='[]' limits='[]'
+  if [ -n "$verdict" ]; then
+    checks=$(v -c '.reviewed.coderabbit // []' | tr -d '\r')
+    limits=$(v -c '.limited.coderabbit // []' | tr -d '\r')
+  fi
   rc=0
   out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
-    jq -n --arg head "$sha" --argjson checks "$checks" --argjson registry "$BOTS" \
+    jq -n --arg head "$sha" --argjson checks "$checks" --argjson limits "$limits" --argjson registry "$BOTS" \
       --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
       --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
       '{head: $head, login: $registry.coderabbit.login, pattern: $registry.coderabbit.own_severity,
         reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add),
-        commits: ($commits | add), checks: $checks}' |
+        commits: ($commits | add), checks: $checks, limitChecks: $limits}' |
       node "$here/coderabbit.ts"; } 2>"$errfile") || rc=$?
   if [ "$rc" != 0 ] || ! jq -e '.owed | IN("first", "fix", "none")' <<<"$out" >/dev/null 2>&1; then
     cr_error="cannot verify CodeRabbit review history: $(tr '\n' ' ' <"$errfile")"
@@ -464,7 +484,7 @@ coderabbit_history() {
   cr=$(jq -c . <<<"$out" | tr -d '\r')
   cr_read=1
   at=$(jq -r '.requestedAt // empty' <<<"$cr" | tr -d '\r')
-  if [ -n "$at" ] && [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
+  if [ -n "$at" ] && [ -n "$verdict" ] && [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
     rerequested=$(jq -c --argjson t "$(jq -rn --arg at "$at" '$at | fromdateiso8601')" '.coderabbit = $t' <<<"$rerequested")
   fi
 }
@@ -735,9 +755,10 @@ unavailable_bots() {
 
 # Prints the bots that never showed a status, check, review, or comment on the
 # SHA, when nothing else is still pending. A rate-limited or out-of-credits bot
-# is not still pending.
+# is not still pending, and a settled bot, such as a CodeRabbit that owes no
+# review, is not silent.
 silent_bots() {
-  v '[.seen | to_entries[] | select(.value == false) | .key] as $silent
+  v '. as $v | [.seen | to_entries[] | select(.value == false and $v.bots[.key] != "settled") | .key] as $silent
     | if ($silent | length) > 0 and .checks.pending == 0 and (.missing_required | length) == 0
          and all(.bots | to_entries[]; .value == "settled" or .value == "rate-limited" or .value == "out-of-credits" or (.key | IN($silent[])))
       then $silent | join(", ") else "" end'
@@ -852,7 +873,10 @@ while :; do
       finish unavailable "$(silent_verdict "$deadline")"
     fi
     if [ -n "$verdict" ]; then
-      if member coderabbit "$retry" && member coderabbit "$(wanted)" && waiting_retry; then
+      # CodeRabbit can edit its summary to a later reset with no new notice text,
+      # so the retry line reads the history again, and a failed read prints none.
+      if member coderabbit "$retry" && coderabbit_history && reduce &&
+        member coderabbit "$(wanted)" && waiting_retry; then
         coderabbit_retry
       fi
       finish deadline "still pending: $(v --argjson grace "$SETTLE_GRACE" "$STILL_PENDING")"

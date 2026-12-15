@@ -130,13 +130,15 @@ suite() { jq -cn --arg a "$1" --arg s "$2" --arg w "${3:-}" --arg c "${4:-}" --a
 # response <state> <headRefOid> [reviews] <check>...
 # The check suites come from $SUITES, by default one completed CI workflow.
 # The base branch main is at $BASE, by default BASE_A, and the pull request
-# changes the paths in the JSON array $FILES, by default none.
+# changes the paths in the JSON array $FILES, by default none. It was created at
+# $PR_CREATED, by default before every check time the cases use.
 response() {
   local state=$1 head=$2 reviews=$3 ci_done='[{"status":"COMPLETED","conclusion":"SUCCESS","app":{"slug":"github-actions"},"workflowRun":{"workflow":{"name":"CI"}},"checkRuns":{"totalCount":1}}]'
   shift 3
   printf '%s\n' "$@" | jq -s --arg state "$state" --arg head "$head" --argjson reviews "$reviews" \
-    --argjson suites "${SUITES:-$ci_done}" --arg name "${BASE_NAME:-main}" --arg base "${BASE:-$BASE_A}" --argjson files "${FILES:-[]}" '{data: {repository: {
-    pullRequest: {state: $state, body: "", headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
+    --argjson suites "${SUITES:-$ci_done}" --arg name "${BASE_NAME:-main}" --arg base "${BASE:-$BASE_A}" --argjson files "${FILES:-[]}" \
+    --arg created "${PR_CREATED:-2020-01-01T00:00:00Z}" '{data: {repository: {
+    pullRequest: {state: $state, createdAt: $created, body: "", headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
       files: {pageInfo: {hasNextPage: false}, nodes: [$files[] | {path: .}]},
       reviews: {nodes: $reviews}, comments: {nodes: []}},
     object: {committedDate: "2020-01-01T00:00:00Z",
@@ -1736,5 +1738,64 @@ response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "a notice after a quoted one in the same comment is read" 6
 expect_in "the notice after a quoted one names this head" out "coderabbit rate-limited: Review limit reached on ${SHA:0:7}"
+
+# A CodeRabbit check completed before this pull request existed belongs to another pull request.
+case_dir
+PR_CREATED=2020-01-01T00:04:00Z response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" | jq --arg o "$OLD" --argjson cr "$(status CodeRabbit SUCCESS "Review completed" 2020-01-01T00:03:00Z)" \
+  '.data.repository.pullRequest.commits = {nodes: [{commit: {oid: $o, statusCheckRollup: {contexts: {nodes: [$cr]}}}}]}' > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a check completed before the pull request was created does not settle the first review" 6
+expect_in "a check from before the pull request leaves the first review owed" out "coderabbit fallback candidate: $SHA"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" | jq --arg o "$OLD" --argjson cr "$(status CodeRabbit SUCCESS "Review completed" 2020-01-01T00:03:00Z)" \
+  'del(.data.repository.pullRequest.createdAt) | .data.repository.pullRequest.commits = {nodes: [{commit: {oid: $o, statusCheckRollup: {contexts: {nodes: [$cr]}}}}]}' > "$dir/1.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "with no creation time no check counts as a review" 6
+
+# A rate-limited check run answers an earlier request, so --retry can still post once.
+case_dir
+request 2020-01-01T00:05:00Z | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited" 2020-01-01T00:06:00Z)" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a request answered by a rate-limited check run does not block --retry" 0
+expect_count "a request answered by a rate-limited check run gets one retry" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited" 2020-01-01T00:06:00Z)" > "$dir/1.json"
+rm "$dir/polls" "$dir/gh.log"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_count "a request answered by a rate-limited status gets one retry" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited" 2020-01-01T00:06:00Z)" > "$dir/1.json"
+request 2020-01-01T00:07:00Z | jq -s . > "$dir/pr-issue-comments.json"
+rm "$dir/polls" "$dir/gh.log"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a request after the rate-limited check run is waited on" 0
+expect_count "a request after the rate-limited check run is never posted twice" gh.log "pr comment" 0
+
+# The deadline retry line reads the summary again, since CodeRabbit edits it to a later reset.
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" 2099-01-01T01:00:00Z | jq -s . > "$dir/pr-issue-comments.json"
+summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/0.pr-issue-comments.json"
+cp "$dir/0.pr-issue-comments.json" "$dir/1.pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 2
+expect_exit "a retry held past the deadline by an edited summary exits 4" 4
+expect_in "the deadline retry line names the reset the summary names now" out "coderabbit retry: 2099-01-01T01:38:00Z"
+echo null > "$dir/pr-reviews.json"
+echo '[]' > "$dir/0.pr-reviews.json"
+cp "$dir/0.pr-reviews.json" "$dir/1.pr-reviews.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 2
+expect_exit "a failed read at the deadline still exits 4" 4
+expect_count "a failed read at the deadline prints no retry line" out "coderabbit retry:" 0
+
+# A CodeRabbit that owes no review is settled, not silent.
+case_dir
+workflow ci.yml $'on:\n  pull_request:'
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:02:00Z COMMENTED "$CR_MINOR"
+SUITES='[]' response OPEN $SHA '[]' > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --silent-after 0 --deadline 1
+expect_exit "a CodeRabbit that owes no review is never named silent" 4
+expect_in "the deadline names the missing checks instead" out "still pending: no checks registered"
 
 [ "$failures" = 0 ]
