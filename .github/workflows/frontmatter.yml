@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run it replaces. Each push to main and
+# each manual run gets a group of its own, so nothing cancels them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frontmatter:
     name: Skill frontmatter parses
@@ -45,16 +51,17 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: node bin/check-version-bumps.ts "origin/$BASE_REF"
 
-  # Git Bash starts processes slowly, so the verify line takes about 12 minutes on one
-  # runner. Each shard runs every fourth command of it, from its own starting point.
+  # Git Bash starts processes slowly, so the verify line takes about 20 minutes on one
+  # runner. Each shard runs every eighth command of it, from its own starting point, and
+  # .full-send/config.md orders the line so each shard takes about the same time.
   windows:
-    name: Verify on Windows (shard ${{ matrix.shard }} of 4)
+    name: Verify on Windows (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         shell: bash
@@ -100,12 +107,13 @@ jobs:
 
       # verify-each.sh prints the command it would run for the checked-out
       # commit. A config with no verify command gets the last argument, `false`.
-      # verify-shard.sh picks this shard's commands, and each runs in its own log group.
+      # verify-shard.sh picks this shard's commands, by the job's place in the matrix and
+      # the matrix size, and each command runs in its own log group.
       - name: Run this shard of the verify line from .full-send/config.md
         run: |
           verify=$(bash skills/prove/verify-each.sh --print . HEAD false | tail -n 1 | cut -f 2-)
           echo "$verify"
-          shard=$(bash bin/verify-shard.sh $(( ${{ matrix.shard }} - 1 )) 4 <<< "$verify")
+          shard=$(bash bin/verify-shard.sh ${{ strategy.job-index }} ${{ strategy.job-total }} <<< "$verify")
           [ -n "$shard" ] || { echo "shard ${{ matrix.shard }} has no commands"; exit 1; }
           mapfile -t cmds <<< "$shard"
           for cmd in "${cmds[@]}"; do
