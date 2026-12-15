@@ -3,7 +3,9 @@
 ## Generate options
 
 Choose the page or step where the visitor's task is hardest.
-Generate two or three structurally distinct options yourself, even when no optional skills are installed.
+Generate two distinct layouts yourself, even without optional skills.
+Include the current page as the third option when it exists.
+Otherwise, a third layout is optional.
 Vary hierarchy, layout, or interaction, keeping the same task, content, assets, and constraints.
 For each option, state how its structure helps the visitor.
 
@@ -21,8 +23,7 @@ Use `frontend-design` and `design-taste-frontend` only on explicit request.
 ## Check before review
 
 Build static HTML mocks using the same real content at phone and desktop widths.
-Include the current page as a comparison when it exists.
-Capture it with demo data or identify a reconstruction if the app cannot run.
+Capture the current page with demo data or identify a reconstruction if the app cannot run.
 
 Inspect each full page and its first screen at both widths.
 Test narrow phones and widths near layout changes.
@@ -36,7 +37,7 @@ Report existing defects without editing the current page.
 
 Label every option with a letter, including the current page.
 Keep the key private until the user picks.
-Remove tool names, reference labels, model names, and identifying filenames from the review material.
+Remove tool names, reference labels, model names, and identifying filenames from the mocks.
 
 Use `html-comms` for one private comparison, with desktop and phone views for each option.
 Show comparable views side by side and stack them on narrow screens.
@@ -44,9 +45,9 @@ Keep mocks at their actual viewport widths in scaled frames and allow full-size 
 The 100 KB cap covers the comparison page, not the mocks.
 Without `html-comms`, use the harness's private publisher or report an unpublished local path if unavailable.
 
-When the user requests a council directly or through standing instructions, follow the council skill's `quick.md` once on the anonymous views.
-Show its scores and reasons alongside the options.
-Only the sources are hidden from the user.
+When requested directly or by standing instructions, run the council's `quick.md` once on the anonymous views.
+Name reviewers in the scores table alongside the options.
+Give their reasons without revealing design sources.
 
 Present the comparison link and stop for a pick or a combination.
 If the combination leaves the layout unclear, ask which structure to use.
