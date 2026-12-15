@@ -22,12 +22,14 @@ Always exclude one-way doors, migrations, security changes, and configured secur
 Built-in sensitive paths have one exception.
 
 Use this exception only for reversible CI or test infrastructure and its related review instructions, documentation and version metadata.
+Judge it by this file on `origin/<base>`, and reject a diff that changes this file or `../review-loop/lanes.md`.
 Allow sensitive matches only for verification workflows under `.github/workflows/`, verification settings under `.full-send/`, and verification-only shell scripts.
 Keep the High-risk tier and security brief.
 Reject any other sensitive match, even on an allowed path.
-Reject reduced coverage and changes to production, deployment, releases, runner trust, permissions or secrets.
+Reject reduced coverage, new or re-pinned actions or installed tools, and changes to production, deployment, releases, runner trust, permissions or secrets.
 Ask each reviewer to trace callers and job triggers, check privileges and coverage, and explain how to revert the change.
-Require independent confirmation from both that the exception applies.
+Ask each to end with `ci-exception: <applies|does-not-apply|uncertain>` above the verdict line.
+Require `ci-exception: applies` from both, and count a report without that line, including a reused one, as missing.
 Follow Schedule a retry for excluded changes, uncertain eligibility or another unavailable bot.
 
 Use Fable and Astra at high effort.

@@ -38,7 +38,8 @@ done
 # The configured pipeline: the verify line in .full-send/config.md runs each watch.sh
 # test group in bin/test-watch/ once, each slow command gets a Windows shard of its own,
 # and no shard is idle. The shard count is the size of the Windows job's matrix.
-root=$(cd "$(dirname "$0")/.." && pwd)
+# TEST_VERIFY_SHARD_ROOT points these checks at a fixture repository instead.
+root=${TEST_VERIFY_SHARD_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 verify=$(awk 'sub(/^verify: */, "") { sub(/[[:space:]]+#.*$/, ""); print }' "$root/.full-send/config.md")
 shards=$(grep -E '^ +shard: \[' "$root/.github/workflows/frontmatter.yml" | grep -oE '[0-9]+' | wc -l || true)
 shards=$((shards))
@@ -63,5 +64,20 @@ done
 check "the Windows shards hold each slow command once" "$(grep -v '^$' <<< "$placed" | sort)" "$(sort <<< "$slow")"
 check "no Windows shard runs two slow commands" "$crowded" ""
 check "every Windows shard has a command" "$idle" ""
+
+# A workflow with no readable shard matrix reaches the checks and fails one by name.
+if [ -z "${TEST_VERIFY_SHARD_ROOT:-}" ]; then
+  fixture=$(mktemp -d)
+  mkdir -p "$fixture/.full-send" "$fixture/.github/workflows" "$fixture/bin"
+  cp "$root/.full-send/config.md" "$fixture/.full-send/"
+  cp -R "$root/bin/test-watch" "$fixture/bin/"
+  printf 'jobs:\n' > "$fixture/.github/workflows/frontmatter.yml"
+  got=0
+  out=$(TEST_VERIFY_SHARD_ROOT="$fixture" bash "$0" 2>&1) || got=$?
+  rm -rf "$fixture"
+  check "a missing shard matrix exits 1" "$got" 1
+  check "a missing shard matrix fails the slow-command check by name" \
+    "$(grep -c '^FAIL: the Windows shards hold each slow command once$' <<< "$out")" 1
+fi
 
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
