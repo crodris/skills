@@ -14,9 +14,21 @@ function styles(withHidden: boolean) {
     if (!/^-?\d+(\.\d+)?px$/.test(value)) return null
     return Math.min(4096, Math.max(-4096, Number(parseFloat(value).toFixed(3))))
   }
-  function color(value: string) {
-    const rgb = /^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$/.exec(value)
-    return rgb ? '#' + rgb.slice(1).map(n => Number(n).toString(16).padStart(2, '0')).join('') : null
+  // Computed colors keep forms such as oklch(), so Chrome paints each distinct value once to read it as sRGB.
+  const paint = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+  if (!paint) throw new Error()
+  const hexes = new Map<string, string | null>()
+  const color = (value: string) => {
+    let hex = hexes.get(value)
+    if (hex === undefined) {
+      paint.clearRect(0, 0, 1, 1)
+      paint.fillStyle = value
+      paint.fillRect(0, 0, 1, 1)
+      const [r, g, b, alpha] = paint.getImageData(0, 0, 1, 1).data
+      hex = alpha === 255 ? '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('') : null
+      hexes.set(value, hex)
+    }
+    return hex
   }
   function common<T extends string | number>(values: (T | null)[], weights?: number[]) {
     const counts = new Map<T, number>()
@@ -201,7 +213,7 @@ async function measure(browser: Browser, { mode, input, theme, screenshot }: Opt
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height })
     const { tentative, ...screen } = await page.evaluate(styles, shot !== undefined)
-    if (screen.examples.length === 0) throw new Error()
+    if (screen.examples.length === 0 && !(tentative.sizes.length && tentative.examples.length)) throw new Error()
     const incomplete = missingSheet || screen.incomplete
     const measured = scheme(screen.backdrop)
     screens.push({

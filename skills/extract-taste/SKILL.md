@@ -16,8 +16,7 @@ Run [measure.ts](measure.ts) here with one literal source argument.
 - Local HTML with inline styles: `node measure.ts html 'path/to/page.html'`
 - Local PNG or JPEG: `node measure.ts image 'path/to/image.png'`
 
-Set `--theme dark|light` for a requested theme.
-For missing content or theme conflicts, add one viewport with `--screenshot 'shot.png'`.
+For `site` and `html` only, `--theme dark|light` requests a theme and `--screenshot 'shot.png'` adds one viewport for missing content or theme conflicts.
 Use portrait for phone and landscape for desktop.
 
 Use only public pages without secrets in their URLs.
@@ -35,7 +34,7 @@ On failure or another format, report it and request a supported input or user-su
 
 Compare both widths in CSS pixels.
 Use common sizes for secondary text and role examples for components.
-`filled-action` shows the first two distinct opaque RGB backgrounds on links and buttons.
+`filled-action` shows the first two distinct opaque backgrounds on links and buttons.
 Check each label's contrast against its paired background.
 Measurements reflect the end of finite CSS animations.
 Treat font families as hints and null values as unknown.

@@ -238,3 +238,26 @@ test('an incomplete shell with a screenshot gets tentative type from opacity-hid
   assert.equal(result.screenshot.schemeMismatch, false)
   for (const screen of JSON.parse(fixture('html', html)).screens) assert.equal(screen.tentative, undefined)
 })
+
+test('opaque OKLCH colors count as sRGB fills, ink and theme while translucent ones stay out', () => {
+  const html = `<body style="background:oklch(0.2 0 0);color:oklch(0.95 0 0)"><p>MARKER</p>
+    <div style="height:400px;background:oklch(0.6 0.2 250 / 0.5)">MARKER</div></body>`
+  for (const screen of JSON.parse(fixture('html', html, { args: ['--theme', 'dark'] })).screens) {
+    assert.deepEqual([screen.backdrop, screen.scheme, screen.schemeMismatch], ['#161616', 'dark', false])
+    assert.deepEqual(screen.fills, ['#161616'])
+    assert.deepEqual(screen.ink, ['#eeeeee'])
+    assert.deepEqual([screen.examples[0].ink, screen.examples[0].fill], ['#eeeeee', '#161616'])
+  }
+})
+
+test('a screenshot keeps tentative type from a fully opacity-hidden page but not an empty one', () => {
+  const html = '<body style="opacity:0"><h1 style="font-size:40px">MARKER</h1></body>'
+  for (const screen of JSON.parse(fixture('html', html, { screenshot: blackPNG })).screens) {
+    assert.deepEqual([screen.incomplete, screen.examples, screen.sizes], [true, [], []])
+    assert.deepEqual(screen.tentative.sizes, [40])
+    assert.deepEqual(screen.tentative.examples.map((e: { role: string }) => e.role), ['body', 'h1'])
+  }
+  fixture('html', html, { status: 1 })
+  fixture('html', '<body style="opacity:0"><div style="height:60px"></div></body>', { status: 1, screenshot: blackPNG })
+  fixture('html', '<body style="height:0;margin:0"><div style="opacity:0">MARKER</div></body>', { status: 1, screenshot: blackPNG })
+})
