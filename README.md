@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.7.0)
+### full-send (v5.8.0)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -94,7 +94,8 @@ CodeRabbit reviews each pull request once.
 If CodeRabbit rate-limits its first review on a pull request of at most 100 commits, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
 The review requirement stays on the pull request across fixes and restarts until CodeRabbit reviews any commit.
-Sensitive changes, migrations, irreversible changes, and every required re-review still need CodeRabbit, even on low-risk changes.
+Reversible CI and test changes can qualify under [the verification exception](skills/babysit/coderabbit.md#assess-the-head) and keep their High-risk review.
+Other sensitive changes, migrations, irreversible changes and required re-reviews still need CodeRabbit.
 When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, or retries at once when that time has passed, and `watch.sh` never posts a second request for the same notice.
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).

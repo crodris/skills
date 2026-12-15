@@ -17,8 +17,18 @@ Repeat the assessment on the new head even when automatic incremental reviews ar
 ## Assess the head
 
 Require all other expected bots to finish.
-Exclude one-way doors, migrations, security changes, and every sensitive, security or formal path in `../review-loop/lanes.md`.
-For excluded changes or another unavailable bot, follow Schedule a retry.
+Apply `../review-loop/lanes.md` to the full diff, including both paths of each rename.
+Always exclude one-way doors, migrations, security changes, and configured security or formal paths.
+Built-in sensitive paths have one exception.
+
+Use this exception only for reversible CI or test infrastructure and its related review instructions, documentation and version metadata.
+Allow sensitive matches only for verification workflows under `.github/workflows/`, verification settings under `.full-send/`, and verification-only shell scripts.
+Keep the High-risk tier and security brief.
+Reject any other sensitive match, even on an allowed path.
+Reject reduced coverage and changes to production, deployment, releases, runner trust, permissions or secrets.
+Ask each reviewer to trace callers and job triggers, check privileges and coverage, and explain how to revert the change.
+Require independent confirmation from both that the exception applies.
+Follow Schedule a retry for excluded changes, uncertain eligibility or another unavailable bot.
 
 Use Fable and Astra at high effort.
 Reuse only independent full-diff assessments from this run on the exact head SHA at that effort.
