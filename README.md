@@ -85,7 +85,7 @@ Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that move
 `babysit` never resolves human review threads.
 CodeRabbit reviews each pull request once.
 `babysit` asks it again only after it labels a finding Critical or Major, and a clean CodeRabbit review of a later commit ends that requirement.
-`watch.sh` reads CodeRabbit's reviews, inline comments, overflow comments, and summary through `coderabbit.ts` to decide whether a review is owed, so a skipped or rate-limited review that is not owed never blocks or spends a request.
+`watch.sh` reads CodeRabbit's reviews, inline comments, overflow comments, summary, and checks on each commit through `coderabbit.ts` to decide whether a review is owed, so a skipped or rate-limited review that is not owed never blocks or spends a request.
 If CodeRabbit rate-limits its first review, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
 The review requirement stays on the pull request across fixes and restarts until CodeRabbit reviews any commit.

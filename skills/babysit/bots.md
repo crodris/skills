@@ -13,9 +13,9 @@ Any other bot's comments are still findings for triage.
 watch.sh's `BOTS` registry carries the Login, Settled, and Re-request columns, so change both together.
 
 CodeRabbit owes its first review until it reviews any commit of the pull request.
-After that it owes a review only while a finding it labeled Critical or Major, in a review, an inline comment, or an overflow comment, has no clean CodeRabbit review of a later commit.
+After that it owes a review only while a Critical or Major it labeled in a review, inline comment, or overflow comment has no clean CodeRabbit review of a later commit.
 Resolving its thread never ends that.
-`watch.sh` decides this through `coderabbit.ts` before it re-requests, retries, or passes the final check, and a read it cannot make fails the run.
+`watch.sh` decides this through `coderabbit.ts`, and a read it cannot make fails the run.
 
 ## Which bots are present
 
@@ -56,6 +56,7 @@ In T3 Code, follow Schedule a retry in `coderabbit.md` when watch.sh printed `co
 Otherwise a second exit 6 for a bot after its `--retry` is `BLOCKED`.
 For a rate limit with a wait of about 30 minutes or less in the notice or latest bot comment, retry once.
 Run watch.sh with `--retry <bot> --retry-in <wait in seconds>` and a `--deadline` past the wait plus normal review time.
+For CodeRabbit, count the wait to the `coderabbit retry:` time.
 Otherwise return `BLOCKED`.
 
 On a deadline rerun of the same pass, keep `--retry <bot>` with a `--retry-in` longer than that rerun's `--deadline`, so watch.sh keeps waiting on the bot without posting another re-request.
