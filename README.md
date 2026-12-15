@@ -108,10 +108,14 @@ It runs only when you ask for a council, in a message or in a standing rule.
 A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.
 
-### frontend-design-pipeline (v1.3.1)
+### frontend-design-pipeline (v1.4.0)
 
-`frontend-design-pipeline` takes a UI from idea to build: candidate design systems, direction briefs, rendered mocks for you to pick from, motion, then the build.
-It needs [impeccable](https://github.com/pbakaus/impeccable), and its `SKILL.md` lists the companion skills and the install command format.
+`frontend-design-pipeline` compares two layouts, plus the current page when available, using your real content.
+It checks phone and desktop mocks before you choose, then builds and verifies your pick with [Impeccable](https://github.com/pbakaus/impeccable).
+A layout choice preserves your design system.
+Routine edits and supplied final designs skip the comparison.
+The [companion skills](skills/frontend-design-pipeline/SKILL.md#companion-skills) include optional tools for inspiration, reference matching, private presentation, review, and motion.
+`bin/check-pipeline-skills.sh` checks required skills and any installed optional skills against their recorded sources.
 
 ### html-comms (v1.1.0)
 

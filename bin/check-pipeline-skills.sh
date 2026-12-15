@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # check-pipeline-skills.sh - diff each installed skill that frontend-design-pipeline
 # names in its Companion skills table against a fresh clone of the repository the
-# skills CLI lock file says it came from, at the branch or tag it records as `ref`. Exits 1 when any skill differs or is missing.
+# skills CLI lock file says it came from, at the branch or tag it records as `ref`.
+# Skip optional skills only when both the lock entry and the install are absent.
 #
 # __pycache__ folders are ignored, since running a skill's Python scripts writes them,
 # and so is a CR at a line end.
@@ -15,20 +16,23 @@ installed=${SKILLS_DIR:-$HOME/.agents/skills}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-python3 -I - "$root/skills/frontend-design-pipeline/SKILL.md" "$lock" > "$work/skills" <<'PY'
+python3 -I - "$root/skills/frontend-design-pipeline/SKILL.md" "$lock" "$installed" > "$work/skills" <<'PY'
 import json, os, re, sys
 
-table, lock = sys.argv[1], sys.argv[2]
+table, lock, installed = sys.argv[1:]
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-names = []
+skills = {}
 for line in open(table, encoding="utf-8"):
     cells = line.split("|")
-    if len(cells) > 3 and cells[1].strip().isdigit():
-        names += re.findall(r"`([^`\s]+)`", cells[2])
-if not names:
-    sys.exit(f"No skills found in the Companion skills table of {table}.")
+    if len(cells) > 3 and cells[1].strip() in ("Required", "Optional"):
+        for name in re.findall(r"`([^`\s]+)`", cells[2]):
+            skills[name] = cells[1].strip()
+if "Required" not in skills.values():
+    sys.exit(f"No required skills found in the Companion skills table of {table}.")
 entries = json.load(open(lock, encoding="utf-8")).get("skills", {})
-for name in names:
+for name, use in skills.items():
+    if use == "Optional" and name not in entries and not os.path.lexists(os.path.join(installed, name)):
+        continue
     entry = entries.get(name, {})
     print(name, entry.get("sourceUrl", ""), entry.get("ref") or "", os.path.dirname(entry.get("skillPath", "")), sep="\x1f")
 PY

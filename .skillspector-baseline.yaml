@@ -121,7 +121,7 @@ rules:
     reason: >-
       Reviewed, intentional: frontend-design-pipeline prints skills.sh
       install commands (npx skills@latest add) for the companion skills
-      its stages call, and execute and scaffold print file-pr's and
+      it names, and execute and scaffold print file-pr's and
       execute's install commands when they are missing. The full-send family
       (full-send, full-stop, prove, babysit, review-loop, land, through
       full-send/boundary.md)
