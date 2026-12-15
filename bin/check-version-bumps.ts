@@ -2,8 +2,8 @@
 // plugin whose version in .claude-plugin/marketplace.json is the same as on <base>.
 // A plugin's files are the skill folders its "skills" list names, or its whole
 // source folder when it has no list, such as a mod under mods/. Folders it claimed
-// on <base> count too, so removing a skill from a plugin, or moving it to another
-// plugin, needs a new version.
+// on <base> count too, and a folder it claims on only one side counts as changed,
+// so adding, removing, or moving a skill needs a new version.
 // A plugin that <base> does not have yet needs no new version.
 //
 // Usage: node bin/check-version-bumps.ts <base>
@@ -56,10 +56,12 @@ let failed = false
 for (const plugin of plugins('HEAD')) {
   const before = basePlugins.get(plugin.name)
   const folders = [...plugin.folders, ...(before?.folders ?? [])]
-  const dropped = (before?.folders ?? []).filter((dir) => !plugin.folders.includes(dir))
+  const claimed = before
+    ? folders.filter((dir) => !before.folders.includes(dir) || !plugin.folders.includes(dir))
+    : []
   const paths = [
     ...changed.filter((file) => folders.some((dir) => file.startsWith(`${dir}/`))),
-    ...dropped.map((dir) => `${dir}/`),
+    ...claimed.map((dir) => `${dir}/`),
   ]
   if (paths.length === 0) continue
   if (before?.version === plugin.version) {
