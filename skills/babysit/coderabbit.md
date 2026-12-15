@@ -1,7 +1,7 @@
 # CodeRabbit rate limit
 
 Mark the fallback pending only when watch.sh prints `coderabbit fallback candidate: <sha>` on the pull request's first automatic review.
-Check the pass history, including earlier runs and any CodeRabbit reviews.
+Check the pass history, including earlier runs.
 For a missing candidate, later review, or uncertain history, follow Retry in `bots.md`.
 Never substitute for a re-review after a CodeRabbit Critical or Major.
 
@@ -34,8 +34,9 @@ Otherwise follow Retry in `bots.md`.
 ## Final check
 
 Two qualifying reports replace only the wait for CodeRabbit on that SHA.
-Validate each verdict against the exact format in the Round 1 brief before using it as an argument.
+Validate each verdict against the Round 1 brief format before passing it.
 Add `--coderabbit-fallback "<fable-verdict>" "<astra-verdict>"` to Result step 4.
 On exit 6, discard the fallback and triage the CodeRabbit review.
-Then run Result step 4 again without the fallback.
+With nothing to fix, run Result step 4 again without the fallback.
+Otherwise continue the pass.
 Keep all other checks and the caller's mode.

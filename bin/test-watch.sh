@@ -247,6 +247,18 @@ expect_in "a first automatic rate limit identifies the candidate head" out "code
 expect_count "a rate-limited check run under --bot posts nothing" gh.log "pr comment" 0
 
 case_dir
+finding pr-reviews.json "coderabbitai[bot]" "$CR_MINOR"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit after an earlier CodeRabbit review exits 6" 6
+expect_count "an earlier CodeRabbit review, from any run, rules out the candidate" out "coderabbit fallback candidate" 0
+echo "HTTP 502" > "$dir/pr-comments.err"
+rm "$dir/pr-reviews.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit with unreadable review history exits 6" 6
+expect_count "unreadable review history rules out the candidate" out "coderabbit fallback candidate" 0
+
+case_dir
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
 fable="fable:high:$SHA:low:merge"
 astra="astra:high:$SHA:low:merge"

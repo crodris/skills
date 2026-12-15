@@ -1,6 +1,6 @@
 # Word budgets read by bin/check-skill-size.sh. AGENTS.md says when to change them.
 skills/babysit/bots.md 1231
-skills/babysit/coderabbit.md 322
+skills/babysit/coderabbit.md 319
 skills/babysit/per-commit.md 243
 skills/babysit/SKILL.md 1927
 skills/council/SKILL.md 1079

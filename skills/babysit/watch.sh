@@ -21,8 +21,9 @@
 #   line has since changed keeps an older commit_id, so it does not count either.
 #
 # A rate limit on --bot coderabbit prints a fallback candidate line when
-# other bots settled. --coderabbit-fallback checks the two assessments
-# at the final gate and implies --require-clean-bots.
+# other bots settled, this run posted no CodeRabbit re-request, and CodeRabbit
+# has no review on the pull request. --coderabbit-fallback checks the two
+# assessments at the final gate and implies --require-clean-bots.
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
 # check, and one that failed before creating any check run counts as a failed
@@ -388,7 +389,7 @@ check_clean_bots() {
       case $path in
         pulls/*/reviews)
           if [ "${#fallback[@]}" -gt 0 ] && [ "$bot" = coderabbit ]; then
-            reviewed=$(jq -sr --arg l "$login" 'add | any(.[]; (.user.login // "" | sub("\\[bot\\]$"; "")) == $l)' <<<"$out") ||
+            reviewed=$(coderabbit_reviewed <<<"$out") ||
               finish forge "cannot verify CodeRabbit review history"
           fi
           if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
@@ -474,6 +475,13 @@ for bot in $(jq -r '.[]' <<<"$forced" | tr -d '\r'); do
 done
 
 member() { jq -e --arg b "$1" 'any(.[]; . == $b)' <<<"$2" >/dev/null; }
+
+# Prints true or false: whether the reviews on stdin (gh api --paginate pages)
+# include one by CodeRabbit. Fails when the pages are not review lists.
+coderabbit_reviewed() {
+  jq -sr --arg l "$(jq -r .coderabbit.login <<<"$BOTS")" \
+    'add | any(.[]; (.user.login // "" | sub("\\[bot\\]$"; "")) == $l)'
+}
 
 # Prints the base branch's required check names as a JSON array, from its
 # rulesets and its branch protection. A read that fails, such as protection
@@ -687,7 +695,9 @@ while :; do
       unavailable)
         if v -e '.bots.coderabbit == "rate-limited" and all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
           ! member coderabbit "$forced" && ! member coderabbit "$retry" &&
-          [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
+          [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ] &&
+          reviews=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" 2>"$errfile") &&
+          [ "$(coderabbit_reviewed <<<"$reviews")" = false ]; then
           echo "coderabbit fallback candidate: $sha"
         fi
         finish unavailable "$(unavailable_bots)"
