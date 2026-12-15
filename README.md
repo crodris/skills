@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.6.0)
+### full-send (v5.7.0)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -58,8 +58,11 @@ Each one ends with a result line that the next one reads.
 | `review-loop` | Reviews with a risk-tiered unified brief (intent, callers, conventions, tests, formal and verify-skill drift, and security), triages findings into a ledger, and fixes blocking issues in one batch | run one review-and-fix pass |
 | `land` | Checks the merge gate, merges with the repository's merge method, watches the release, and cleans up | land a ready pull request |
 
-Before it reviews and pushes a non-trivial code change (over 40 code lines, outside `light-paths`, and unless `simplify: none` is set), `full-send` runs a behavior-preserving simplify pass through T3 Code, in a worktree of its own.
+Before independent review, `full-send` runs the [simplify pass](skills/full-send/simplify.md) in a separate T3 Code worktree.
+It runs for changes over 40 code lines outside `light-paths` unless `simplify: none` is set.
 It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
+The simplifier checks the implementation against the request and fixes defects with regression checks that fail before the fix and pass afterward.
+Cleanup preserves behavior, and the review loop triages remaining findings.
 The branch keeps the simplifier's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
 Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.
@@ -80,14 +83,17 @@ Otherwise it squashes the change (with `merge-method: squash`), pushes it to the
 Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that moves the base to a commit no review-loop reviewer read, unless the push changes only Markdown files.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.
 `babysit` never resolves human review threads.
+CodeRabbit reviews each pull request once.
+`babysit` asks it again only after it labels a finding Critical or Major, and a clean CodeRabbit review of a later commit ends that requirement.
+`watch.sh` reads CodeRabbit's reviews, inline comments, overflow comments, and summary through `coderabbit.ts` to decide whether a review is owed, so a skipped or rate-limited review that is not owed never blocks or spends a request.
 If CodeRabbit rate-limits its first review, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
 It reuses qualifying reviews and runs missing ones in parallel.
-The review requirement stays on the pull request across fixes and restarts.
-After a late CodeRabbit review, the merge check requires CodeRabbit to review the exact commit being merged.
-Sensitive changes, migrations, irreversible changes, and every later CodeRabbit review still need CodeRabbit, even on low-risk changes.
+The review requirement stays on the pull request across fixes and restarts until CodeRabbit reviews any commit.
+Sensitive changes, migrations, irreversible changes, and every required re-review still need CodeRabbit, even on low-risk changes.
+When a required review is rate-limited, `babysit` schedules one T3 Code retry for the time CodeRabbit names, and `watch.sh` never posts a second request for the same notice.
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
-The skills need a git remote, an authenticated GitHub CLI, and `jq`.
+The skills need a git remote, an authenticated GitHub CLI, `jq`, and Node 22.18 or later for `babysit`'s CodeRabbit checks.
 
 ### fathom-progress (v0.2.6)
 

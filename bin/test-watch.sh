@@ -3,9 +3,10 @@
 # fixture responses in order, one per poll with the last one repeating, and
 # logs every call. A poll's fixture is N.json, or N.err to fail with that
 # stderr text, and comment.err makes every `gh pr comment` fail the same way.
-# `gh api --paginate` of a pull request's review comments or reviews prints
-# pr-comments.json or pr-reviews.json, else an empty list, and pr-comments.err
-# makes it fail with that stderr text.
+# `gh api --paginate` of a pull request's review comments, reviews, or issue
+# comments prints pr-comments.json, pr-reviews.json, or pr-issue-comments.json,
+# else an empty list, or N.<that name> after the Nth poll when it exists, and
+# pr-comments.err makes it fail with that stderr text.
 # `gh api` of the base's rulesets prints rules.json, else an empty list; of its
 # branch protection prints protection.json, else fails with HTTP 404; and of a
 # compare prints compare.json, else no files.
@@ -46,6 +47,8 @@ if [ "$1 $2" = "pr comment" ] && [ -e "$FIXTURES/comment.err" ]; then cat "$FIXT
 if [ "$1 $2" = "api --paginate" ]; then
   if [ -e "$FIXTURES/pr-comments.err" ]; then cat "$FIXTURES/pr-comments.err" >&2; exit 1; fi
   case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; *) f=none ;; esac
+  n=$(cat "$FIXTURES/polls" 2>/dev/null || echo 0)
+  if [ -e "$FIXTURES/$n.$f" ]; then f=$n.$f; fi
   if [ -e "$FIXTURES/$f" ]; then cat "$FIXTURES/$f"; else echo '[]'; fi
   exit 0
 fi
@@ -231,7 +234,8 @@ case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MINOR"
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED SKIPPED)" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
-expect_exit "a skipped CodeRabbit check run asks for a re-request and exits 2 when nothing is Critical or Major" 2
+expect_exit "a skipped CodeRabbit check run settles when CodeRabbit owes no review" 0
+expect_count "a skipped review that is not owed posts nothing" gh.log "pr comment" 0
 
 case_dir
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit IN_PROGRESS)" > "$dir/1.json"
@@ -250,7 +254,7 @@ case_dir
 finding pr-reviews.json "coderabbitai[bot]" "$CR_MINOR"
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
-expect_exit "a rate limit after an earlier CodeRabbit review exits 6" 6
+expect_exit "a rate limit on a review CodeRabbit does not owe settles" 0
 expect_count "an earlier CodeRabbit review, from any run, rules out the candidate" out "coderabbit fallback candidate" 0
 echo "HTTP 502" > "$dir/pr-comments.err"
 rm "$dir/pr-reviews.json"
@@ -309,21 +313,33 @@ expect_in "the missing review names the unreviewed head" out "CodeRabbit review 
 
 case_dir
 marked_pr "$SHA" > "$dir/1.json"
-jq -n --arg old "$OLD" '[{user:{login:"coderabbitai[bot]"},commit_id:$old,state:"COMMENTED",body:"Minor"}]' > "$dir/pr-reviews.json"
+jq -n --arg old "$OLD" '[{user:{login:"coderabbitai[bot]"},commit_id:$old,state:"COMMENTED",body:"Minor",submitted_at:"2020-01-01T00:02:00Z"}]' > "$dir/pr-reviews.json"
 fallback "$fable" "$astra"
 expect_exit "a late review of an earlier commit requires triage" 6
 expect_in "a late review is reported for triage" out "CodeRabbit already reviewed this pull request"
 fixed=3333333333333333333333333333333333333333
 marked_pr "$fixed" > "$dir/1.json"
 run 7 "$fixed" --repo o/r --require-clean-bots
-expect_exit "a fix after a late review still needs review with no fallback flag" 6
-expect_in "the missing review names the fix" out "CodeRabbit review required on $fixed"
-jq -n --arg s "$fixed" '[{user:{login:"someone"},commit_id:$s,state:"APPROVED"},{user:{login:"coderabbitai"},commit_id:$s,state:"DISMISSED"}]' >> "$dir/pr-reviews.json"
+expect_exit "after a late Minor-only review, the marker no longer requires CodeRabbit" 0
+
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+jq -n --arg old "$OLD" --arg b "$CR_MAJOR" '[{user:{login:"coderabbitai[bot]"},commit_id:$old,state:"COMMENTED",body:$b,submitted_at:"2020-01-01T00:02:00Z"}]' > "$dir/pr-reviews.json"
+fixed=3333333333333333333333333333333333333333
+marked_pr "$fixed" > "$dir/1.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a fix after a late Major still needs review with no fallback flag" 6
+expect_in "the missing review names the fix and the finding" out "CodeRabbit review required on $fixed: its Critical or Major on ${OLD:0:7}"
+jq -n --arg s "$fixed" '[{user:{login:"someone"},commit_id:$s,state:"APPROVED",submitted_at:"2020-01-01T00:03:00Z"},{user:{login:"coderabbitai"},commit_id:$s,state:"DISMISSED",submitted_at:"2020-01-01T00:03:00Z"}]' >> "$dir/pr-reviews.json"
 run 7 "$fixed" --repo o/r --require-clean-bots
 expect_exit "a human or dismissed review cannot cover the fix" 6
-jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED"}]' >> "$dir/pr-reviews.json"
+jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED",submitted_at:"2020-01-01T00:01:00Z"}]' > "$dir/early.json"
+cat "$dir/early.json" >> "$dir/pr-reviews.json"
 run 7 "$fixed" --repo o/r --require-clean-bots
-expect_exit "a CodeRabbit review of the fix on a later page covers it" 0
+expect_exit "a clean CodeRabbit review from before the Major does not cover it" 6
+jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED",submitted_at:"2020-01-01T00:04:00Z"}]' >> "$dir/pr-reviews.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a later clean CodeRabbit review of the fix on a later page covers it" 0
 run 7 "$fixed" --repo o/r --coderabbit-fallback "fable:high:$fixed:low:merge" "astra:high:$fixed:low:merge"
 expect_exit "a review on the fix must be triaged before the final check" 6
 
@@ -332,6 +348,196 @@ response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limit
 jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user:{login:"coderabbitai"},original_commit_id:$s,body:$b}]' > "$dir/pr-comments.json"
 fallback "$fable" "$astra"
 expect_exit "a late CodeRabbit Major still blocks two low-risk recommendations" 9
+
+# CodeRabbit owes one review per pull request, and another only after a Critical
+# or Major it labeled, until a clean review of a later commit covers the fix.
+MID=4444444444444444444444444444444444444444
+# cr_review <file> <commit> <time> <state> <body>: append one CodeRabbit review page.
+cr_review() { jq -n --arg c "$2" --arg at "$3" --arg st "$4" --arg b "$5" \
+  '[{user: {login: "coderabbitai[bot]"}, commit_id: $c, submitted_at: $at, state: $st, body: $b}]' >> "$dir/$1"; }
+# cr_inline <commit> <time> <body>: CodeRabbit's inline comment posted on <commit>.
+cr_inline() { jq -n --arg c "$1" --arg at "$2" --arg b "$3" \
+  '[{id: 201, user: {login: "coderabbitai[bot]"}, commit_id: $c, original_commit_id: $c, created_at: $at, body: $b}]' > "$dir/pr-comments.json"; }
+# summary_clean <commit> <author>: CodeRabbit's summary after a review of <commit> with nothing actionable.
+summary_clean() { jq -n --arg c "$1" --arg l "${2:-coderabbitai[bot]}" '{user: {login: $l}, created_at: "2020-01-01T00:00:30Z", updated_at: "2020-01-01T00:08:00Z",
+  body: ("<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n<!-- recent_review_status_start -->\n\nNo actionable comments were generated in the recent review.\n\n<!-- recent_review_status_end -->\n<!-- final_review_risk_coverage:{\"sourceCommitId\":\"" + $c + "\",\"coveredCommitId\":\"" + $c + "\",\"kind\":\"reviewed\"} -->")}'; }
+# summary_limit <head> [updated_at] [author] [prefix]: CodeRabbit's summary as it reads
+# after a rate limit stopped a review of <head>, as on crodris/skills PR 129.
+summary_limit() { jq -n --arg h "$1" --arg at "${2:-2020-01-01T00:06:00Z}" --arg l "${3:-coderabbitai[bot]}" --arg q "${4:-}" '{user: {login: $l}, created_at: "2020-01-01T00:00:30Z", updated_at: $at,
+  body: (["<!-- coderabbit-ai-generated:v1 -->", "", "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->",
+    "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->", "", "> [!WARNING]", "> ## Review limit reached", "> ",
+    "> - [ ] <!-- {\"checkboxId\":\"83ef12ed\",\"headCommitId\":\"" + $h + "\"} --> **Run on-demand review**", "> ",
+    "> <sub>This review includes 15 billable files and costs up to $3.75.</sub>", "> ",
+    "> **Or wait 36 minutes for your next included review.**", "",
+    "<!-- end of auto-generated comment: rate limited by coderabbit.ai -->"] | map($q + .) | join("\n"))}'; }
+request() { jq -n --arg at "$1" '{user: {login: "crodris"}, created_at: $at, updated_at: $at, body: "@coderabbitai review"}'; }
+SKIPPED_CR=$(check_run CodeRabbit COMPLETED SKIPPED)
+LIMITED_CR=$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")
+
+case_dir
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:02:00Z COMMENTED "$CR_MINOR"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "--retry refuses a review CodeRabbit does not owe after a Minor-only review" 2
+expect_count "a refused --retry posts nothing" gh.log "pr comment" 0
+expect_count "a refused --retry never polls" gh.log "api graphql" 0
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$MID" 2020-01-01T00:03:00Z APPROVED "LGTM"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a skipped head settles after a clean review of a later commit covered an old Major" 0
+expect_count "an old Major covered by a clean review spends no re-request" gh.log "pr comment" 0
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "--rerequest refuses an old Major that a later clean review covered" 2
+
+case_dir
+marked_pr "$SHA" | jq --argjson cr "$(check_run CodeRabbit COMPLETED SUCCESS Finished 2020-01-01T00:07:00Z)" \
+  '.data.repository.object.statusCheckRollup = {contexts: {nodes: [$cr]}}' > "$dir/1.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a marked pull request passes on a completed CodeRabbit check of the head with no review object" 0
+summary_clean "$OLD" | jq -s . > "$dir/pr-issue-comments.json"
+marked_pr "$SHA" > "$dir/1.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a summary that covers an earlier commit with nothing actionable counts as CodeRabbit's review" 0
+summary_clean "$OLD" crodris | jq -s . > "$dir/pr-issue-comments.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a summary copied by someone else is no review" 6
+summary_clean "$OLD" | jq -s '.[0].body |= sub("No actionable comments were generated"; "Actionable comments were generated")' > "$dir/pr-issue-comments.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a summary without its no-actionable status is no review" 6
+summary_clean "$OLD" | jq -s '.[0].body |= gsub("\n"; "\n> ") | .[0].body |= ("> " + .)' > "$dir/pr-issue-comments.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a quoted summary is no review" 6
+
+case_dir
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:01:00Z", body: ("<!-- coderabbit-collapsed-overflow:v1:" + $o + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "--rerequest accepts a Major that CodeRabbit labeled only in an overflow comment" 0
+expect_count "the overflow Major's re-request posts once" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review skipped")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a NEUTRAL Review skipped check run is re-requested while a fix review is owed" 0
+expect_count "a NEUTRAL skip does not settle a fix review" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a skipped check with CodeRabbit's rate-limit summary on the first review exits 6" 6
+expect_in "the summary's notice names the head" out "coderabbit rate-limited: Review limit reached on ${SHA:0:7}"
+expect_in "the first automatic review's rate limit names the candidate" out "coderabbit fallback candidate: $SHA"
+expect_in "the retry time adds the wait and two minutes to the notice" out "coderabbit retry: 2020-01-01T00:44:00Z in 0s, id coderabbit-retry:o/r#7:${SHA:0:7}:1577837160"
+expect_count "a rate-limit summary posts nothing" gh.log "pr comment" 0
+
+case_dir
+summary_limit "$OLD" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate-limit summary for another head is not a notice for this one" 0
+{ summary_limit "$SHA" 2020-01-01T00:06:00Z crodris; summary_limit "$SHA" 2020-01-01T00:06:00Z "coderabbitai[bot]" "> "; } | jq -s . > "$dir/pr-issue-comments.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate-limit block quoted by a person or in a blockquote is not a notice" 0
+expect_count "a quoted notice names no retry" out "coderabbit retry" 0
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate-limited fix review exits 6" 6
+expect_count "a fix review never names a fallback candidate" out "coderabbit fallback candidate" 0
+expect_in "a rate-limited fix review names when to retry" out "coderabbit retry: 2020-01-01T00:44:00Z"
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a retry before the updated reset time returns the new notice" 6
+expect_count "a retry before the updated reset time posts nothing" gh.log "pr comment" 0
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+{ summary_limit "$SHA"; request 2020-01-01T00:07:00Z; } | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a retry after an unanswered request waits on that request" 0
+expect_count "a request after the latest notice is never posted twice" gh.log "pr comment" 0
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+request 2020-01-01T00:07:00Z | jq -s . > "$dir/1.pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "a request that appears after the start is read right before posting" 0
+expect_count "the live read before posting finds the request" gh.log "pr comment" 0
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/2.pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+WATCH_REFRESH=0 run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a rate limit written into the summary after the retry exits 6" 6
+expect_count "a second rate limit is never re-requested" gh.log "pr comment" 1
+expect_in "the new notice names a new retry" out "id coderabbit-retry:o/r#7:${SHA:0:7}:4070908800"
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:01:01Z COMMENTED "Actionable comments posted: 1"
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit PENDING "Review in progress")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "the review that posted a Major never covers it" 0
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:01:00Z", body: ($b + "\n\nReview for `" + $o[0:7] + "`.")}]' > "$dir/pr-issue-comments.json"
+rm "$dir/pr-comments.json" "$dir/polls"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "a review of the commit an overflow comment names by its short SHA never covers its Major" 0
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+rm "$dir/pr-issue-comments.json" "$dir/pr-reviews.json" "$dir/polls"
+cr_review pr-reviews.json "$MID" 2020-01-01T00:03:00Z COMMENTED "LGTM"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "a Major with no time is never covered" 0
+
+case_dir
+{ request 2020-01-01T00:04:00Z; summary_limit "$SHA"; } | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_count "a request that the rate limit answered does not stop the retry" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+cr_review pr-reviews.json "$SHA" 2020-01-01T00:30:00Z COMMENTED "$CR_MAJOR"
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" | jq '.data.repository.pullRequest.comments.nodes = [{author: {login: "coderabbitai"}, updatedAt: "2020-01-01T00:30:00Z", body: "Summary."}]' > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --deadline 1
+expect_exit "a rate-limit notice that a later review of the head answered is not current" 4
+
+case_dir
+cr_review pr-reviews.json "$OLD" 2020-01-01T00:02:00Z COMMENTED "$CR_MINOR"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit IN_PROGRESS)" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --deadline 1
+expect_exit "a review in progress is waited on even when none is owed" 4
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0 --silent-after 0
+expect_exit "a review that is not owed and never starts settles at once" 0
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "$CREDIT")" > "$dir/1.json"
+rm "$dir/polls"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "an exhausted credit allowance does not block a review that is not owed" 0
 
 case_dir
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "$CREDIT")" > "$dir/1.json"
@@ -439,7 +645,7 @@ expect_exit "--rerequest ignores a Major label in another author's comment" 2
 
 case_dir
 finding pr-reviews.json "coderabbitai" "**🟠 Major** | **⚡ Quick win**"
-response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit PENDING "Review in progress")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
 run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
 expect_exit "--rerequest accepts the older emoji Major label in a review body" 0
@@ -461,8 +667,8 @@ case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MINOR"
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review skipped: incremental reviews are disabled")" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
-expect_exit "--bot refuses a skipped notice's re-request when the bot labeled Minor at most" 2
-expect_count "a refused --bot re-request posts nothing" gh.log "pr comment" 0
+expect_exit "--bot settles a skipped incidental review after a Minor-only review" 0
+expect_count "a skipped incidental review posts no re-request" gh.log "pr comment" 0
 
 case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
@@ -497,6 +703,13 @@ expect_in "the failed read's stderr is printed" out "reading coderabbit findings
 case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit PENDING "Review in progress")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
+run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
+expect_exit "--rerequest waits for a running review to finish" 0
+expect_count "--rerequest never duplicates a running review" gh.log "pr comment" 0
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
 run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
 expect_exit "--rerequest settles a bot that showed no notice" 0
@@ -1152,25 +1365,35 @@ response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
 expect_exit "--require-clean-bots exits 9 on a CodeRabbit Major comment that names the head's short SHA" 9
 
+# clean_head_review: a clean CodeRabbit review of the head, after every finding below.
+clean_head_review() { jq -n --arg s "$SHA" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, state: "COMMENTED", submitted_at: "2020-01-01T00:09:00Z", body: "Nitpicks only."}]' > "$dir/pr-reviews.json"; }
+
 case_dir
-jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, body: ("<!-- coderabbit-collapsed-overflow:v1:" + $o + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{user: {login: "coderabbitai[bot]"}, created_at: "2020-01-01T00:01:00Z", body: ("<!-- coderabbit-collapsed-overflow:v1:" + $o + ":0 -->\n" + $b + "\n\nOverflow.")}]' > "$dir/pr-issue-comments.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
-expect_exit "--require-clean-bots passes a CodeRabbit Major overflow comment for an older SHA" 0
+expect_exit "--require-clean-bots needs a later clean review for a Major overflow comment on an older SHA" 6
+clean_head_review
+run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
+expect_exit "--require-clean-bots passes a CodeRabbit Major overflow comment for an older SHA after a clean review" 0
 
 case_dir
 jq -n --arg old "$OLD" --arg cur "$SHA" --arg maj "$CR_MAJOR" --arg min "$CR_MINOR" \
-  '[{user: {login: "coderabbitai[bot]"}, commit_id: $old, body: ($maj + "\n\nOld.")}, {user: {login: "coderabbitai[bot]"}, commit_id: $cur, body: ($min + "\n\nMinor.")}]' > "$dir/pr-comments.json"
+  '[{user: {login: "coderabbitai[bot]"}, commit_id: $old, created_at: "2020-01-01T00:01:00Z", body: ($maj + "\n\nOld.")}, {user: {login: "coderabbitai[bot]"}, commit_id: $cur, created_at: "2020-01-01T00:02:00Z", body: ($min + "\n\nMinor.")}]' > "$dir/pr-comments.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots
-expect_exit "--require-clean-bots passes when only older SHA had Major and head SHA has Minor" 0
+expect_exit "--require-clean-bots passes when only older SHA had Major and a later review of the head has a Minor" 0
 
 # GitHub moves commit_id to the head for a comment whose line still exists, so a Major
 # posted on an older head blocks only while its review thread is open.
 # thread <id> <resolved>: one thread page whose first comment is <id>.
 thread() { jq -nc --argjson id "$1" --argjson r "$2" '{data: {repository: {pullRequest: {reviewThreads: {nodes: [{isResolved: $r, comments: {nodes: [{databaseId: $id}]}}]}}}}}'; }
 # moved_major <original_commit_id>: CodeRabbit comment 101 now on the head, posted on <original_commit_id>.
-moved_major() { jq -n --arg s "$SHA" --arg o "$1" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, body: ($b + "\n\nFixed later.")}]' > "$dir/pr-comments.json"; }
+# A clean review of the head follows it, so only the comment's own thread decides.
+moved_major() {
+  jq -n --arg s "$SHA" --arg o "$1" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, created_at: "2020-01-01T00:01:00Z", body: ($b + "\n\nFixed later.")}]' > "$dir/pr-comments.json"
+  clean_head_review
+}
 clean_bots() { run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots; }
 
 case_dir
@@ -1185,6 +1408,9 @@ thread 101 true > "$dir/threads.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 clean_bots
 expect_exit "--require-clean-bots passes a Major posted on an older head whose thread is resolved" 0
+rm "$dir/pr-reviews.json"
+clean_bots
+expect_exit "resolving the thread of a Major on an older head does not replace a clean CodeRabbit review" 6
 
 case_dir
 moved_major "$OLD"
@@ -1259,7 +1485,8 @@ clean_bots
 expect_exit "--require-clean-bots reads a thread on a later page" 9
 
 case_dir
-jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $o, original_commit_id: $o, body: ($b + "\n\nOutdated.")}]' > "$dir/pr-comments.json"
+jq -n --arg o "$OLD" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $o, original_commit_id: $o, created_at: "2020-01-01T00:01:00Z", body: ($b + "\n\nOutdated.")}]' > "$dir/pr-comments.json"
+clean_head_review
 thread 101 false > "$dir/threads.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 clean_bots
