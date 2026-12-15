@@ -114,7 +114,7 @@ response() {
   shift 3
   printf '%s\n' "$@" | jq -s --arg state "$state" --arg head "$head" --argjson reviews "$reviews" \
     --argjson suites "${SUITES:-$ci_done}" --arg name "${BASE_NAME:-main}" --arg base "${BASE:-$BASE_A}" --argjson files "${FILES:-[]}" '{data: {repository: {
-    pullRequest: {state: $state, headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
+    pullRequest: {state: $state, body: "", headRefOid: $head, baseRefName: $name, baseRef: {target: {oid: $base}},
       files: {pageInfo: {hasNextPage: false}, nodes: [$files[] | {path: .}]},
       reviews: {nodes: $reviews}, comments: {nodes: []}},
     object: {committedDate: "2020-01-01T00:00:00Z",
@@ -243,7 +243,106 @@ response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Revi
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "a rate-limited CodeRabbit check run exits 6" 6
 expect_in "a rate-limited check run names the bot, the reason, and the notice" out "verdict: unavailable: coderabbit rate-limited: Review rate limited"
+expect_in "a first automatic rate limit identifies the candidate head" out "coderabbit fallback candidate: $SHA"
 expect_count "a rate-limited check run under --bot posts nothing" gh.log "pr comment" 0
+
+case_dir
+finding pr-reviews.json "coderabbitai[bot]" "$CR_MINOR"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit after an earlier CodeRabbit review exits 6" 6
+expect_count "an earlier CodeRabbit review, from any run, rules out the candidate" out "coderabbit fallback candidate" 0
+echo "HTTP 502" > "$dir/pr-comments.err"
+rm "$dir/pr-reviews.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit with unreadable review history exits 6" 6
+expect_count "unreadable review history rules out the candidate" out "coderabbit fallback candidate" 0
+
+marked_pr() {
+  response OPEN "$1" '[]' "$BUILD" | jq '.data.repository.pullRequest.body = "<!-- coderabbit:require-head-review -->"'
+}
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+fable="fable:high:$SHA:low:merge"
+astra="astra:high:$SHA:low:merge"
+fallback() { run 7 $SHA --repo o/r --no-grace --coderabbit-fallback "$@"; }
+fallback "$fable" "$astra"
+expect_exit "two low-risk recommendations on this head pass the final check" 0
+expect_count "the fallback spends no CodeRabbit review" gh.log "pr comment" 0
+fallback "$fable" "$fable"
+expect_exit "the same reviewer cannot fill both seats" 2
+fallback "fable:high:$SHA:medium:wait" "$astra"
+expect_exit "Fable can veto the fallback" 2
+fallback "fable:medium:$SHA:low:merge" "$astra"
+expect_exit "an assessment below high effort does not qualify" 2
+fallback "$fable" "astra:high:$SHA:low:wait"
+expect_exit "low risk without a merge recommendation does not qualify" 2
+fallback "fable:high:$OLD:low:merge" "$astra"
+expect_exit "an assessment expires after a push" 2
+fallback "$fable"
+expect_exit "a missing reviewer blocks the fallback" 2
+fallback "$fable" "$astra" --coderabbit-fallback "$fable" "$astra"
+expect_exit "extra assessments do not override the original pair" 2
+fallback "$fable" "$astra" --retry coderabbit --deadline 0
+expect_exit "a CodeRabbit re-review cannot use the fallback" 2
+expect_count "a rejected fallback posts nothing" gh.log "pr comment" 0
+printf '%s\n' '[{"user":{"login":"someone"}}]' '[{"user":{"login":"coderabbitai[bot]"}}]' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "a prior CodeRabbit review rules out the first-review fallback" 6
+echo 'null' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "unreadable review history cannot qualify" 5
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+fallback "$fable" "$astra"
+expect_exit "the fallback cannot start without a persistent review requirement" 6
+expect_in "a missing marker needs a ledger update" out "record the CodeRabbit review requirement"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "ordinary pull requests still use the normal merge gate" 0
+
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+run 7 "$SHA" --repo o/r --require-clean-bots
+expect_exit "a marked pull request cannot omit both assessments" 6
+expect_in "the missing review names the unreviewed head" out "CodeRabbit review required on $SHA"
+
+case_dir
+marked_pr "$SHA" > "$dir/1.json"
+jq -n --arg old "$OLD" '[{user:{login:"coderabbitai[bot]"},commit_id:$old,state:"COMMENTED",body:"Minor"}]' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "a late review of an earlier commit requires triage" 6
+expect_in "a late review is reported for triage" out "CodeRabbit already reviewed this pull request"
+fixed=3333333333333333333333333333333333333333
+marked_pr "$fixed" > "$dir/1.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a fix after a late review still needs review with no fallback flag" 6
+expect_in "the missing review names the fix" out "CodeRabbit review required on $fixed"
+jq -n --arg s "$fixed" '[{user:{login:"someone"},commit_id:$s,state:"APPROVED"},{user:{login:"coderabbitai"},commit_id:$s,state:"DISMISSED"}]' >> "$dir/pr-reviews.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a human or dismissed review cannot cover the fix" 6
+jq -n --arg s "$fixed" '[{user:{login:"coderabbitai[bot]"},commit_id:$s,state:"COMMENTED"}]' >> "$dir/pr-reviews.json"
+run 7 "$fixed" --repo o/r --require-clean-bots
+expect_exit "a CodeRabbit review of the fix on a later page covers it" 0
+run 7 "$fixed" --repo o/r --coderabbit-fallback "fable:high:$fixed:low:merge" "astra:high:$fixed:low:merge"
+expect_exit "a review on the fix must be triaged before the final check" 6
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user:{login:"coderabbitai"},original_commit_id:$s,body:$b}]' > "$dir/pr-comments.json"
+fallback "$fable" "$astra"
+expect_exit "a late CodeRabbit Major still blocks two low-risk recommendations" 9
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "$CREDIT")" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "CodeRabbit out of credits remains unavailable" 6
+expect_count "an exhausted credit allowance is not a rate limit" out "coderabbit fallback candidate" 0
+
+case_dir
+response OPEN $SHA '[]' "$(check_run build COMPLETED FAILURE)" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
+fallback "$fable" "$astra"
+expect_exit "low-risk recommendations cannot waive failed CI" 1
 
 case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
@@ -260,6 +359,7 @@ response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Revi
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
 run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
 expect_exit "a fresh rate-limited CodeRabbit check run after the re-request exits 6" 6
+expect_count "a rate-limited re-review cannot start the fallback" out "coderabbit fallback candidate" 0
 expect_count "a fresh rate limit after the re-request posts one re-request" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
 
 case_dir
@@ -291,6 +391,7 @@ response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limit
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
 run 7 $SHA --repo o/r --retry coderabbit --interval 0
 expect_exit "a second rate limit after the --retry post exits 6" 6
+expect_count "a retry cannot start the fallback" out "coderabbit fallback candidate" 0
 expect_count "a second rate limit is never re-requested" gh.log "pr comment" 1
 
 # Each poll takes 2 seconds.
@@ -370,6 +471,14 @@ response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "--bot re-requests a skipped notice when the bot labeled a Major" 0
 expect_count "the labelled --bot re-request posts once" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review skipped: incremental reviews are disabled")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit after a --bot re-request exits 6" 6
+expect_count "a rate-limited --bot re-request cannot start the fallback" out "coderabbit fallback candidate" 0
 
 case_dir
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
@@ -764,6 +873,7 @@ case_dir
 response OPEN $SHA "[$(review greptile-apps $SHA "$CREDIT")]" "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --bot greptile --interval 0
 expect_exit "two unavailable bots exit 6" 6
+expect_count "another unavailable bot prevents the fallback" out "coderabbit fallback candidate" 0
 expect_in "the first unavailable bot is named" out "coderabbit rate-limited: Review rate limited"
 expect_in "the second unavailable bot is named too" out "greptile out-of-credits:"
 
@@ -1062,6 +1172,12 @@ thread() { jq -nc --argjson id "$1" --argjson r "$2" '{data: {repository: {pullR
 # moved_major <original_commit_id>: CodeRabbit comment 101 now on the head, posted on <original_commit_id>.
 moved_major() { jq -n --arg s "$SHA" --arg o "$1" --arg b "$CR_MAJOR" '[{id: 101, user: {login: "coderabbitai[bot]"}, commit_id: $s, original_commit_id: $o, body: ($b + "\n\nFixed later.")}]' > "$dir/pr-comments.json"; }
 clean_bots() { run 7 $SHA --repo o/r --interval 0 --deadline 5 --no-grace --require-clean-bots; }
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+clean_bots
+expect_exit "the final gate without the fallback ignores a CodeRabbit rate limit" 0
+expect_count "the final gate without --bot prints no candidate" out "coderabbit fallback candidate" 0
 
 case_dir
 moved_major "$OLD"

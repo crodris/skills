@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.5.1)
+### full-send (v5.6.0)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -79,7 +79,14 @@ A passing verify counts as that proof for skill prose.
 Otherwise it squashes the change (with `merge-method: squash`), pushes it to the base without force, and watches the base pipeline.
 Chris's `review-gate.sh` hook in `crodris/claude-config` blocks a push that moves the base to a commit no review-loop reviewer read, unless the push changes only Markdown files.
 `full-send` merges with the `merge-method` in `.full-send/config.md` (`squash`, `rebase`, or `merge`), and asks once, with an example for each, when that line is missing and the repository allows more than one method or its settings are unreadable.
-`babysit` never auto-resolves human review threads, and when a review bot is rate limited, out of credits, or silent, it goes on without the bot on a low-risk pull request and runs a stand-in review on a high-risk one.
+`babysit` never resolves human review threads.
+If CodeRabbit rate-limits its first review, [the fallback](skills/babysit/coderabbit.md) requires independent low-risk merge recommendations from Fable and Astra at high effort on the same commit.
+It reuses qualifying reviews and runs missing ones in parallel.
+The review requirement stays on the pull request across fixes and restarts.
+After a late CodeRabbit review, the merge check requires CodeRabbit to review the exact commit being merged.
+Sensitive changes, migrations, irreversible changes, and every later CodeRabbit review still need CodeRabbit, even on low-risk changes.
+All other merge checks still apply.
+For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
 The skills need a git remote, an authenticated GitHub CLI, and `jq`.
 
 ### fathom-progress (v0.2.6)

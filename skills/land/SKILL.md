@@ -1,7 +1,7 @@
 ---
 name: land
 description: Merges a pull request that babysit reported ready, after a merge gate, with the repository's merge method, then watches the release run and cleans up what the full-send run created. Read by full-send in merge mode; use when the user asks to land a ready pull request.
-version: 5.5.1
+version: 5.6.0
 ---
 
 # Land
@@ -29,6 +29,7 @@ When `gh pr view <n> --json state --jq .state` prints `MERGED`, skip this gate a
 Merge only when every item holds, and return `BLOCKED <item>` on the first that fails.
 
 1. Run `bash <this skill's directory>/../babysit/watch.sh <n> <sha> --repo <owner/name> --require-clean-bots` with no `--bot`, adding `--no-grace` only when `babysit`'s watch.sh already settled with its full grace window (or required checks) on that exact `<sha>` in this run, in the background, or in the foreground with a `--deadline` above 120 seconds (or 30 seconds with `--no-grace`) and below the tool's timeout, as Each pass step 2 of `../babysit/SKILL.md` says.
+   If babysit used the fallback, apply Final check in `../babysit/coderabbit.md` using its verdicts from this run.
    On exit 4, run it again, up to 3 times, then `BLOCKED`.
    It passes this gate only on exit 0.
 2. The pull request is open, targets `base`, and its head is still `<sha>`.
