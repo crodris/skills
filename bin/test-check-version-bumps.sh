@@ -9,7 +9,8 @@ set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-version-bumps.ts"
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+outside=$(mktemp -d)
+trap 'rm -rf "$dir" "$outside"' EXIT
 failures=0
 
 # The mod's source ends in a slash, which must still match the files inside it.
@@ -35,10 +36,11 @@ branch() { git -C "$dir" checkout -q -B change main; }
 
 # A case can also name text the output must hold, so a crash or a skipped plugin
 # does not count as the expected result. check runs on the working tree as it
-# is, and expect commits it first. A fourth argument names the base.
+# is, and expect commits it first. Fourth and fifth arguments name the base and
+# working directory.
 check() {
-  name=$1 want=$2 text=${3:-} base=${4:-main} got=0
-  out=$(cd "$dir" && node "$SCRIPT" "$base" 2>&1) || got=$?
+  name=$1 want=$2 text=${3:-} base=${4:-main} cwd=${5:-$dir} got=0
+  out=$(cd "$cwd" && node "$SCRIPT" "$base" 2>&1) || got=$?
   if [ "$got" = "$want" ] && [[ $out == *"$text"* ]]; then echo "ok: $name"; else echo "FAIL: $name (exit $got, want $want)"; printf '%s\n' "$out"; failures=$((failures + 1)); fi
 }
 
@@ -99,12 +101,20 @@ git -C "$dir" checkout -q -- .
 branch
 printf 'New.\n' > "$dir/mods/band/new.ts"
 check "an untracked mod file with the same version fails" 1 "band: 1 path(s) changed"
+check "an untracked mod file fails when run from a subdirectory" 1 "band: 1 path(s) changed" main "$dir/skills"
 rm "$dir/mods/band/new.ts"
+
+branch
+git -C "$dir" rm -q --cached skills/build/SKILL.md
+check "a tracked file removed from the index counts once" 1 "kit: 1 path(s) changed"
+git -C "$dir" reset -q HEAD -- skills/build/SKILL.md
 
 # A shallow CI clone has no origin/main, so the check has nothing to compare with.
 branch
 printf 'More.\n' >> "$dir/skills/build/SKILL.md"
 expect "a base that is not in the repository skips" 0 "skip: origin/main is not in this checkout" origin/main
+
+check "running outside a git repository fails instead of skipping" 1 "not a git repository" main "$outside"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed." >&2

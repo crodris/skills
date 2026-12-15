@@ -14,13 +14,11 @@
 // Usage: node bin/check-version-bumps.ts <base>
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { posix } from 'node:path'
+import { join, posix } from 'node:path'
 
 const MARKETPLACE = '.claude-plugin/marketplace.json'
 
 type Plugin = { name: string; version: string; folders: string[] }
-
-const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' })
 
 // No trailing slash, so `${folder}/` matches exactly the files inside it.
 const folder = (path: string) => posix.normalize(path).replace(/\/+$/, '')
@@ -53,23 +51,29 @@ if (!base) {
   process.exit(2)
 }
 
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).replace(/\r?\n$/, '')
+const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+
 try {
   git('rev-parse', '--verify', '--quiet', `${base}^{commit}`)
-} catch {
-  console.log(`skip: ${base} is not in this checkout, so there is no base to compare with.`)
-  process.exit(0)
+} catch (error) {
+  if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) {
+    console.log(`skip: ${base} is not in this checkout, so there is no base to compare with.`)
+    process.exit(0)
+  }
+  throw error
 }
 
 const forkPoint = git('merge-base', base, 'HEAD').trim()
 // -z prints paths with non-ASCII characters as they are, not quoted.
-const changed = [
+const changed = [...new Set([
   ...git('diff', '--name-only', '--no-renames', '-z', forkPoint).split('\0'),
   ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
-].filter(Boolean)
+].filter(Boolean))]
 const basePlugins = new Map(plugins(git('show', `${forkPoint}:${MARKETPLACE}`), forkPoint).map((plugin) => [plugin.name, plugin]))
 
 let failed = false
-for (const plugin of plugins(readFileSync(MARKETPLACE, 'utf8'), 'the working tree')) {
+for (const plugin of plugins(readFileSync(join(root, MARKETPLACE), 'utf8'), 'the working tree')) {
   const before = basePlugins.get(plugin.name)
   const folders = [...plugin.folders, ...(before?.folders ?? [])]
   const claimed = before
