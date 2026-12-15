@@ -122,6 +122,22 @@
       "license": "MIT"
     },
     {
+      "name": "extract-taste",
+      "source": "./skills",
+      "strict": false,
+      "skills": [
+        "./extract-taste"
+      ],
+      "description": "Measure reference styles without sending page text or screenshots to the agent. Build a script-free design canvas from the measurements.",
+      "version": "1.0.0",
+      "author": {
+        "name": "crodris"
+      },
+      "homepage": "https://github.com/crodris/skills",
+      "repository": "https://github.com/crodris/skills",
+      "license": "MIT"
+    },
+    {
       "name": "frontend-design-pipeline",
       "source": "./skills",
       "strict": false,
@@ -129,7 +145,7 @@
         "./frontend-design-pipeline"
       ],
       "description": "Compare design options with real content on desktop and phone, then build and verify the chosen design. Skip comparisons for routine edits and supplied designs.",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "author": {
         "name": "crodris"
       },

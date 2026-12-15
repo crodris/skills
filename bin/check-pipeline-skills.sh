@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# check-pipeline-skills.sh - diff each installed skill that frontend-design-pipeline
-# names in its Companion skills table against a fresh clone of the repository the
-# skills CLI lock file says it came from, at the branch or tag it records as `ref`.
+# Check the lock's source against the companion table before cloning.
+# Compare installed files with the recorded branch or tag, or the default branch.
 # Skip optional skills only when both the lock entry and the install are absent.
 #
 # __pycache__ folders are ignored, since running a skill's Python scripts writes them,
@@ -26,14 +25,16 @@ for line in open(table, encoding="utf-8"):
     cells = line.split("|")
     if len(cells) > 3 and cells[1].strip() in ("Required", "Optional"):
         for name in re.findall(r"`([^`\s]+)`", cells[2]):
-            skills[name] = cells[1].strip()
-if "Required" not in skills.values():
+            skills[name] = (cells[1].strip(), cells[3].strip())
+if not any(use == "Required" for use, source in skills.values()):
     sys.exit(f"No required skills found in the Companion skills table of {table}.")
 entries = json.load(open(lock, encoding="utf-8")).get("skills", {})
-for name, use in skills.items():
+for name, (use, source) in skills.items():
     if use == "Optional" and name not in entries and not os.path.lexists(os.path.join(installed, name)):
         continue
     entry = entries.get(name, {})
+    if entry and entry.get("source") != source:
+        sys.exit(f"Wrong source for {name}. Install it from {source}.")
     print(name, entry.get("sourceUrl", ""), entry.get("ref") or "", os.path.dirname(entry.get("skillPath", "")), sep="\x1f")
 PY
 

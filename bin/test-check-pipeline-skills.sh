@@ -20,7 +20,7 @@ scratch() {
   git -C "$dir/upstream" add .
   git -C "$dir/upstream" -c user.name=t -c user.email=t@t commit -qm init
   cp -R "$dir/upstream/skills/demo" "$dir/upstream/skills/other" "$dir/installed/"
-  printf '{"skills": {"demo": {"sourceUrl": "file://%s/upstream", "skillPath": "skills/demo/SKILL.md"}, "other": {"sourceUrl": "file://%s/upstream", "skillPath": "skills/other/SKILL.md"}}}\n' "$dir" "$dir" > "$dir/lock.json"
+  printf '{"skills": {"demo": {"source": "someone/demo", "sourceUrl": "file://%s/upstream", "skillPath": "skills/demo/SKILL.md"}, "other": {"source": "someone/demo", "sourceUrl": "file://%s/upstream", "skillPath": "skills/other/SKILL.md"}}}\n' "$dir" "$dir" > "$dir/lock.json"
   echo "$dir"
 }
 
@@ -37,6 +37,11 @@ expect() {
 
 dir=$(scratch)
 expect "matching install passes" 0 "$dir"
+
+dir=$(scratch)
+sed '/Optional/s|someone/demo|previous/demo|' "$dir/repo/skills/frontend-design-pipeline/SKILL.md" > "$dir/table"
+mv "$dir/table" "$dir/repo/skills/frontend-design-pipeline/SKILL.md"
+expect "same name from a different source fails" 1 "$dir"
 
 dir=$(scratch)
 mkdir -p "$dir/installed/demo/__pycache__"
