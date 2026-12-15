@@ -1,7 +1,7 @@
 ---
 name: frontend-design-pipeline
 description: Use for the frontend design pipeline, comparing design directions, or designing a new or redesigned site, app screen, flow, or visual identity. Show private mocks before implementing an open design choice. For a supplied final design or an established pattern, build directly.
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Frontend design pipeline
@@ -47,7 +47,7 @@ Keep page-specific choices in the implementation.
 |---|---|---|
 | Required | `impeccable` | pbakaus/impeccable |
 | Optional | `ui-ux-pro-max` | nextlevelbuilder/ui-ux-pro-max-skill |
-| Optional | `extract-taste` | ibelick/skills |
+| Optional | `extract-taste` | crodris/skills |
 | Optional | `html-comms` | crodris/skills |
 | Optional | `council` | crodris/skills |
 | Optional | `emil-design-eng` | emilkowalski/skills |
