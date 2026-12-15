@@ -7,7 +7,7 @@
 #          [--bot <bot>]... [--rerequest <bot>]... [--retry <bot>]...
 #          [--retry-in <seconds, default 0>] [--silent-after <seconds, default 600>]
 #          [--deadline <seconds, default 1800>] [--interval <seconds, default 30>]
-#          [--no-grace] [--require-clean-bots]
+#          [--no-grace] [--require-clean-bots] [--coderabbit-fallback <fable> <astra>]
 #   <bot> is coderabbit or greptile.
 #   --no-grace sets SETTLE_GRACE to 0 for an already-watched SHA while still
 #   enforcing required checks and the no-checks-registered guard.
@@ -20,6 +20,9 @@
 #   head and since resolved does not count. A thread still open on a comment whose
 #   line has since changed keeps an older commit_id, so it does not count either.
 #
+# A rate limit on --bot coderabbit prints a fallback candidate line when
+# other bots settled. --coderabbit-fallback checks the two assessments
+# at the final gate and implies --require-clean-bots.
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
 # check, and one that failed before creating any check run counts as a failed
@@ -65,7 +68,8 @@
 # |      | is settled or itself unavailable, no check is pending, no required   |
 # |      | check is missing, and the grace window allows it, or silent (no      |
 # |      | status, check, review, or comment on the SHA after --silent-after    |
-# |      | seconds or at the deadline, with nothing else pending)               |
+# |      | seconds or at the deadline, with nothing else pending), or a prior   |
+# |      | CodeRabbit review rules out the first-review fallback                |
 # | 7    | pull request is no longer open (MERGED or CLOSED); prints its state  |
 # | 8    | the base branch moved since the start and the new base commits touch |
 # |      | files this pull request changes, after every check passed, or a      |
@@ -279,11 +283,12 @@ STILL_PENDING='[
 ] | join("; ")'
 
 usage() {
-  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace] [--require-clean-bots]" >&2
+  echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace] [--require-clean-bots] [--coderabbit-fallback <fable> <astra>]" >&2
   echo "  --rerequest <bot> implies --bot <bot> and posts its re-request comment once, after a poll finds the pull request open on <head-sha> and the bot not settled" >&2
   echo "  a bot that labels its own findings is re-requested only when it labeled one Critical or Major on the pull request; otherwise it exits 2" >&2
   echo "  --retry <bot> implies --bot <bot> and asks again, once, for a rate-limited review no sooner than --retry-in seconds after the start" >&2
   echo "  --no-grace skips the late-check settle grace window for a SHA already watched" >&2
+  echo "  --coderabbit-fallback <fable> <astra> checks both model:high:sha:low:merge assessments and implies --require-clean-bots" >&2
   echo "  --require-clean-bots exits 9 if an own_severity bot has a Critical or Major finding still open on <head-sha>: posted on it, or on it with an unresolved review thread" >&2
   finish usage "$1"
 }
@@ -291,8 +296,15 @@ usage() {
 add() { jq -c --arg b "$1" 'if any(.[]; . == $b) then . else . + [$b] end'; }
 
 pr='' sha='' repo='' deadline=1800 interval=30 retry_in=0 silent_after=600 bots='[]' forced='[]' retry='[]' require_clean_bots=0
+fallback=()
 while [ $# -gt 0 ]; do
   case $1 in
+    --coderabbit-fallback)
+      [ $# -ge 3 ] || usage "$1 needs both assessments"
+      fallback+=("$2" "$3")
+      require_clean_bots=1
+      shift 3
+      ;;
     --no-grace)
       SETTLE_GRACE=0
       shift
@@ -328,6 +340,11 @@ done
 
 [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr-number must be a positive integer"
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage "head-sha must be a full 40-hex SHA"
+if [ "${#fallback[@]}" -gt 0 ]; then
+  [ "$bots" = '[]' ] || usage "--coderabbit-fallback cannot accompany --bot, --retry or --rerequest"
+  [ "${#fallback[@]}" = 2 ] && [ "${fallback[0]}" = "fable:high:$sha:low:merge" ] &&
+    [ "${fallback[1]}" = "astra:high:$sha:low:merge" ] || usage "need low-risk merge recommendations from Fable and Astra on $sha"
+fi
 [[ $repo =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] || usage "--repo <owner/name> is required"
 [[ $deadline =~ ^[0-9]+$ ]] || usage "--deadline must be whole seconds"
 [[ $interval =~ ^[0-9]+$ ]] || usage "--interval must be whole seconds"
@@ -360,7 +377,7 @@ THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor:
 # top-level comment (no in_reply_to_id) is a finding, and a finding with no
 # thread in GraphQL's answer is a forge error, not a pass.
 check_clean_bots() {
-  local bot login pattern path out rc sha7=${sha:0:7} ids
+  local bot login pattern path out rc sha7=${sha:0:7} ids reviewed=false
   for bot in $(jq -r 'to_entries[] | select(.value.own_severity != null) | .key' <<<"$BOTS" | tr -d '\r'); do
     login=$(jq -r --arg b "$bot" '.[$b].login' <<<"$BOTS")
     pattern=$(jq -r --arg b "$bot" '.[$b].own_severity' <<<"$BOTS")
@@ -370,6 +387,10 @@ check_clean_bots() {
       [ "$rc" = 0 ] || finish forge "reading $bot findings failed: $(tr '\n' ' ' <"$errfile")"
       case $path in
         pulls/*/reviews)
+          if [ "${#fallback[@]}" -gt 0 ] && [ "$bot" = coderabbit ]; then
+            reviewed=$(jq -sr --arg l "$login" 'add | any(.[]; (.user.login | sub("\\[bot\\]$"; "")) == $l)' <<<"$out") ||
+              finish forge "cannot verify CodeRabbit review history"
+          fi
           if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
             (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
             and .commit_id == $s
@@ -422,6 +443,7 @@ check_clean_bots() {
       esac
     done
   done
+  [ "$reviewed" = false ] || finish unavailable "CodeRabbit already reviewed this pull request"
 }
 
 # Succeeds when one of the bot's review comments or reviews on the pull request
@@ -662,7 +684,13 @@ while :; do
     case $outcome in
       moved) finish moved "head is $(v .head), not $sha" ;;
       closed) finish closed "pull request is $(v .state), not OPEN" ;;
-      unavailable) finish unavailable "$(unavailable_bots)" ;;
+      unavailable)
+        if v -e '.bots.coderabbit == "rate-limited" and all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
+          ! member coderabbit "$forced" && ! member coderabbit "$retry"; then
+          echo "coderabbit fallback candidate: $sha"
+        fi
+        finish unavailable "$(unavailable_bots)"
+        ;;
       failed)
         base_moved || true
         finish failed "$(v '.checks.failed_names | join(", ")')"

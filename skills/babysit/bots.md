@@ -33,19 +33,26 @@ A head reviewed by a bot with `own_severity` (CodeRabbit) is clean to merge only
 
 ## Unavailable bot
 
-watch.sh exits 6 when a bot is rate-limited, out of credits, or silent.
-Grade the pull request from what this run already knows:
+On exit 6, handle each unavailable bot separately.
+For `coderabbit rate-limited`, follow `coderabbit.md` instead of the table, even on low-risk changes.
+If a required CodeRabbit re-review is otherwise unavailable, return `BLOCKED`.
+For other cases, use the table.
+Later passes omit bots skipped under the table.
 
 | Risk | When | Action |
 | --- | --- | --- |
 | Low | The merge-danger line says two-way door, no changed file matches `security-paths` or `formal-paths`, and review confirmed no critical or major | Go on without the bot, and record the skipped review in the run section. |
-| High | Anything else | Run pstack's `blast-radius` skill on the diff as a stand-in reviewer, or without pstack a `general-purpose` subagent briefed to find what the change breaks outside its diff. Give either one the read-only line in the Review section of `../review-loop/SKILL.md`, dispatch it in the foreground as that section says, tell it to start any subagent of its own in the foreground, skip any `blast-radius` step that writes files or runs code, and triage its findings. Then, for a rate limit whose notice or latest bot comment names a wait of about 30 minutes or less, rerun watch.sh with `--retry <bot> --retry-in <that wait in seconds>` and a `--deadline` past that wait plus the bot's usual review time. Any other case is `BLOCKED`, and the user decides. |
+| High | Anything else | Run pstack's `blast-radius` on the diff, or ask a `general-purpose` subagent what breaks outside it. Follow the foreground and read-only rules in `../review-loop/SKILL.md` for every reviewer and child. Skip steps that write or execute code. Triage findings, then follow Retry below. |
+
+### Retry
+
+A second exit 6 for a bot after its `--retry` is `BLOCKED`.
+For a rate limit with a wait of about 30 minutes or less in the notice or latest bot comment, retry once.
+Run watch.sh with `--retry <bot> --retry-in <wait in seconds>` and a `--deadline` past the wait plus normal review time.
+Otherwise return `BLOCKED`.
 
 On a deadline rerun of the same pass, keep `--retry <bot>` with a `--retry-in` longer than that rerun's `--deadline`, so watch.sh keeps waiting on the bot without posting another re-request.
 When that rerun still shows the same notice and no new review from the bot, return `BLOCKED`.
-watch.sh names every unavailable bot, and the rule applies to each.
-Later passes leave out a bot skipped as unavailable.
-A second exit 6 for a bot after its `--retry` is `BLOCKED`.
 
 ## Replies
 

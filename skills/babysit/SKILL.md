@@ -1,7 +1,7 @@
 ---
 name: babysit
 description: Watches one pull request until it is ready to merge, running CI, review bots, and review-loop on unreviewed heads or post-push fixes, pushing each pass's fixes, and keeping the branch current with its base. Use when the user asks to babysit, watch, or monitor a pull request, or to get it green without merging.
-version: 5.5.0
+version: 5.6.0
 ---
 
 # Babysit
@@ -56,11 +56,12 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 | 1 | Go on to triage, with each failed check judged by the CI rules below, and with a base update due when it printed `base moved:`. |
 | 3 | Restart the pass on the new head. |
 | 4 | Run watch.sh again on the same SHA, up to 3 times in this pass, then `BLOCKED` naming what is still pending. |
-| 6 | Go on to triage, list failed checks with `gh pr checks <n>` before the CI rules, then apply `bots.md`'s Unavailable bot rule. |
+| 6 | List failed checks with `gh pr checks <n>` before the CI rules. Apply Unavailable bot in `bots.md` and include its findings in triage. |
 | 8 | Go on to triage, with a base update due, also when no check registered on a `CONFLICTING` pull request. |
 | other | `BLOCKED`, quoting the verdict line. |
 
-5. Follow `review-loop`'s Triage and Fix sections with every finding (from reviewers, bots, CI, and human comments).
+5. If a CodeRabbit fallback is pending, follow Assess the head in `coderabbit.md` before triage.
+   Follow `review-loop`'s Triage and Fix sections with every finding.
    On `RESTART`, restart the pass on the new head.
    A second restart in a row, from watch.sh or `review-loop`, is `BLOCKED`, since something outside this run keeps pushing.
    On `BLOCKED <reason>`, return `BLOCKED <reason>` and push nothing.
@@ -118,10 +119,13 @@ Return on a pass that pushed nothing and that `review-loop` returned `CLEAN` for
    6. Start another pass on the pushed head, since CI and every-push bots have not read it, and return from that pass's Result instead.
 2. With `merge-method: rebase` and more than one commit in `origin/$base..HEAD`, follow `per-commit.md` in this skill's directory.
 3. Check the pull request once more for a table bot that `bots.md` counts as present and no pass waited on, and run a pass for it as `bots.md` says when one shows up.
-4. Run watch.sh with no `--bot` and with `--require-clean-bots` on the current head, passing `--no-grace` only when watch.sh in step 2 already settled with its full grace window (or required checks) on that exact SHA.
+4. Run watch.sh on the head with `--require-clean-bots` and no `--bot`.
+   Apply `coderabbit.md`'s Final check when using the fallback.
+   Add `--no-grace` only if step 2 settled on this SHA with full grace or required checks.
    Exit 0 goes on.
    Exit 1 goes back to triage.
    Exit 4 runs it again as the exit table says.
+   On exit 6 follow Final check in `coderabbit.md`.
    Exit 8 makes the base update, pushes as Each pass step 7 does, then runs another pass.
    Exit 9 returns `BLOCKED` naming the open Critical or Major findings on that head.
    Any other exit is `BLOCKED`.

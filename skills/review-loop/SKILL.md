@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.5.0
+version: 5.6.0
 ---
 
 # Review loop
@@ -23,7 +23,16 @@ Round 1 (`first` pass) reads the whole diff against `origin/<base>` with one uni
 5. **Formal and verify-skill drift**: when the repository has formal specs (`*.tla`, `formal/`, or `formal-paths`), report modified modeled state transitions or invariants whose spec was not updated as `major`; when it has a `verify-*` skill with `features/`, report an added or removed user-facing surface whose feature map was not updated as `major`.
 6. **Security and one-way doors**: for steps that run commands, read untrusted input (forks, pull request, issue, or review text), touch secrets, auth, permissions, or destructive git ops (`reset`, force push, delete, `--admin`), or change schemas, migrations, or persisted formats, check injection, guards, and rollback safety (adding `lanes.md`'s security brief rules on High-risk diffs).
 
-A later pass (`fixes`, `base merge`, or `base rebase`) runs on the confirm model that `lanes.md` selects, reading only the delta and open finding IDs: `fixes` reads the fix commits, `base merge` reads `git show --remerge-diff <merge-sha>`, and `base rebase` reads the `git range-diff` recorded for the rebase.
+Ask each Round 1 Fable and Astra reviewer for an independent merge assessment with evidence.
+Name affected callers, likely regressions and their impact, whether a revert restores behavior and data, and which tests cover those risks.
+End with `<fable|astra>:<effort>:<full-sha>:<low|medium|high>:<merge|wait>` in lowercase.
+Choose `low:merge` only for contained, reversible changes with adequate coverage and no blocking finding.
+Keep the verdict and supporting evidence with the actual dispatch in the ledger.
+
+A later pass runs the confirm model from `lanes.md` on open finding IDs and the delta only.
+For `fixes`, read the fix commits.
+For `base merge`, read `git show --remerge-diff <merge-sha>`.
+For `base rebase`, read the recorded `git range-diff`.
 A push carrying both fixes and a base update reads both.
 On a `fixes` pass, the reviewer also checks whether the same defect exists in any sibling path the pull request changes against `origin/<base>`, and reports whether each open finding ID is `resolved` or `still open` with evidence.
 A base update with no conflicts and a `fold` pass after autosquash (identical tree) need no reviewer call.

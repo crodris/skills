@@ -243,7 +243,55 @@ response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Revi
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "a rate-limited CodeRabbit check run exits 6" 6
 expect_in "a rate-limited check run names the bot, the reason, and the notice" out "verdict: unavailable: coderabbit rate-limited: Review rate limited"
+expect_in "a first automatic rate limit identifies the candidate head" out "coderabbit fallback candidate: $SHA"
 expect_count "a rate-limited check run under --bot posts nothing" gh.log "pr comment" 0
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited")" > "$dir/1.json"
+fable="fable:high:$SHA:low:merge"
+astra="astra:high:$SHA:low:merge"
+fallback() { run 7 $SHA --repo o/r --no-grace --coderabbit-fallback "$@"; }
+fallback "$fable" "$astra"
+expect_exit "two low-risk recommendations on this head pass the final check" 0
+expect_count "the fallback spends no CodeRabbit review" gh.log "pr comment" 0
+fallback "$fable" "$fable"
+expect_exit "the same reviewer cannot fill both seats" 2
+fallback "fable:high:$SHA:medium:wait" "$astra"
+expect_exit "Fable can veto the fallback" 2
+fallback "$fable" "astra:high:$SHA:low:wait"
+expect_exit "low risk without a merge recommendation does not qualify" 2
+fallback "fable:high:$OLD:low:merge" "$astra"
+expect_exit "an assessment expires after a push" 2
+fallback "$fable"
+expect_exit "a missing reviewer blocks the fallback" 2
+fallback "$fable" "$astra" --coderabbit-fallback "$fable" "$astra"
+expect_exit "extra assessments do not override the original pair" 2
+fallback "$fable" "$astra" --retry coderabbit --deadline 0
+expect_exit "a CodeRabbit re-review cannot use the fallback" 2
+expect_count "a rejected fallback posts nothing" gh.log "pr comment" 0
+printf '%s\n' '[{"user":{"login":"someone"}}]' '[{"user":{"login":"coderabbitai[bot]"}}]' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "a prior CodeRabbit review rules out the first-review fallback" 6
+echo 'null' > "$dir/pr-reviews.json"
+fallback "$fable" "$astra"
+expect_exit "unreadable review history cannot qualify" 5
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
+jq -n --arg s "$SHA" --arg b "$CR_MAJOR" '[{user:{login:"coderabbitai"},original_commit_id:$s,body:$b}]' > "$dir/pr-comments.json"
+fallback "$fable" "$astra"
+expect_exit "a late CodeRabbit Major still blocks two low-risk recommendations" 9
+
+case_dir
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "$CREDIT")" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "CodeRabbit out of credits remains unavailable" 6
+expect_count "an exhausted credit allowance is not a rate limit" out "coderabbit fallback candidate" 0
+
+case_dir
+response OPEN $SHA '[]' "$(check_run build COMPLETED FAILURE)" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
+fallback "$fable" "$astra"
+expect_exit "low-risk recommendations cannot waive failed CI" 1
 
 case_dir
 finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
@@ -260,6 +308,7 @@ response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Revi
 response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
 run 7 $SHA --repo o/r --rerequest coderabbit --interval 0
 expect_exit "a fresh rate-limited CodeRabbit check run after the re-request exits 6" 6
+expect_count "a rate-limited re-review cannot start the fallback" out "coderabbit fallback candidate" 0
 expect_count "a fresh rate limit after the re-request posts one re-request" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
 
 case_dir
@@ -291,6 +340,7 @@ response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limit
 response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
 run 7 $SHA --repo o/r --retry coderabbit --interval 0
 expect_exit "a second rate limit after the --retry post exits 6" 6
+expect_count "a retry cannot start the fallback" out "coderabbit fallback candidate" 0
 expect_count "a second rate limit is never re-requested" gh.log "pr comment" 1
 
 # Each poll takes 2 seconds.
@@ -764,6 +814,7 @@ case_dir
 response OPEN $SHA "[$(review greptile-apps $SHA "$CREDIT")]" "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited")" > "$dir/1.json"
 run 7 $SHA --repo o/r --bot coderabbit --bot greptile --interval 0
 expect_exit "two unavailable bots exit 6" 6
+expect_count "another unavailable bot prevents the fallback" out "coderabbit fallback candidate" 0
 expect_in "the first unavailable bot is named" out "coderabbit rate-limited: Review rate limited"
 expect_in "the second unavailable bot is named too" out "greptile out-of-credits:"
 
