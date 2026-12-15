@@ -34,14 +34,14 @@ Resolve each role from the first source that names it:
 
 1. The Fathom file, `$XDG_CONFIG_HOME/fathom/models.md`, or `~/.config/fathom/models.md` when that variable is unset, empty, or not an absolute path: its `issue:` and `task:` lines.
    Read it with the Read tool, since a restricted allowlist refuses a shell read outside the workspace.
-2. The pstack model rule, `~/.claude/rules/pstack-models.md`: its `hardest tasks:` line for `issue` and its `feature, refactoring:` line for `task`, taking the first model a line lists.
+2. The pstack model rule, `~/.claude/rules/pstack-models.md`: its `hardest tasks:` line for `issue` and its `feature, refactoring:` line for `task`, taking the first model a line lists, without its effort.
    It is usually in context already; read it only when it is not.
 3. Ask, at the point `SKILL.md` step 3 names, one structured question covering each unresolved role.
-   Offer Sonnet for both, Opus for issues and Sonnet for tasks, Opus for both, and the parent session's model for both.
-   For a single unresolved role, offer Sonnet, Opus, Haiku, or the parent session's model for that role.
+   Offer Opus for both, Fable for issues and Opus for tasks, and the parent session's model for both.
+   For a single unresolved role, offer Opus, Fable, Haiku, or the parent session's model for that role.
    Accept a typed answer only when each role maps to an allowed value; otherwise ask again, naming the allowed values.
    Write the answer to the Fathom file, creating its directory, replacing each answered role's line and keeping every other line.
-   In auto mode, skip the question, use `sonnet` for each unresolved role, write nothing, and say so in the run's report.
+   In auto mode, skip the question, use `opus` for each unresolved role, write nothing, and say so in the run's report.
 
 The Fathom file is per machine, never per repository, so the committed profile never holds these lines.
 An allowed value is `fable`, `opus`, `sonnet`, or `haiku`; `inherit-parent` or `auto` means omit `model`, so the role runs on the parent session's model.
@@ -50,5 +50,5 @@ A line holding any other value does not name its role.
 ```markdown
 # fathom subagent models
 issue: opus
-task: sonnet
+task: opus
 ```

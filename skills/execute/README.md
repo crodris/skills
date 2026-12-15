@@ -190,7 +190,7 @@ On Claude Code, execute also asks you once per machine which models its subagent
 Your answer is saved to `~/.config/fathom/models.md` (or `$XDG_CONFIG_HOME/fathom/models.md`), outside the committed profile, so each teammate keeps their own split.
 If you already have `~/.claude/rules/pstack-models.md`, execute reads its model lines too.
 Execute asks only for a role neither file names, and only in ask mode.
-In auto mode it uses Sonnet for that role, writes nothing, and says so.
+In auto mode it uses Opus for that role, writes nothing, and says so.
 A value other than `fable`, `opus`, `sonnet`, `haiku`, or `inherit-parent` (or its alias `auto`) is ignored.
 Each subagent's description starts with its model, such as `[opus] Execute TES-250`, so Claude Code's agent list shows it.
 To change your split later, edit `models.md`; the format and the details are in [agents/claude-code.md](agents/claude-code.md#subagent-models).
@@ -665,7 +665,7 @@ Existing `.fathom/` records that carry a branch and no review id keep working.
 A legacy record resolves when its branch lookup finds one review against the resolved base branch.
 
 The first time you run execute on Claude Code after upgrading to 2.6.0, it asks the subagent model question once, unless your pstack model rule already answers it.
-Auto mode runs skip it and use Sonnet until a run in ask mode asks.
+Auto mode runs skip it and use Opus until a run in ask mode asks.
 
 If the repo used beads, confirm `.beads/.gitignore` exists, since the beads tooling writes it, and untrack any beads runtime files an earlier version committed.
 

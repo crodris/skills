@@ -35,14 +35,14 @@ Then select each plugin you want from that marketplace and add it.
 
 ## Plugins
 
-### fathom (v3.1.3)
+### fathom (v3.2.0)
 
 `execute` takes a tracker issue through breakdown, implementation, tests, commits, and an open review, and resumes where the last run stopped.
 `scaffold` turns requirements into a main issue with linked sub-issues, then offers to hand off to `execute`.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.4.1)
+### full-send (v5.5.0)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -67,11 +67,11 @@ Outside T3 Code, or when all three models are unavailable, the pass is skipped.
 Before pushing, `review-loop` routes the diff by risk tier: Small / light and Standard changes run `astra` (medium), and High-risk changes (`security-paths`, `formal-paths` or `*.tla`, one-way doors, sensitive paths, or over 300 code lines) run `fable` (medium) and `astra` (medium) in parallel.
 Round 1 batches worthwhile contained minors without triggering a second round; confirm rounds run only when a confirmed critical or major blocks (stepping down to `opus` medium for contained fixes, or re-escalating on expanded fixes), capped at 3 rounds (5 for security, auth, data loss, formal invariants, or concurrency).
 Before any Codex dispatch, `review-loop/codex-usage.sh --current` checks for a `90%` 5h or weekly soft cap, and quota or cap hits fall back without duplicating a model (Small / light `astra` to `opus`, Standard `astra` to `fable`, High-risk `astra` to `neon` on Antigravity).
-The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=astra@high, high=fable@high+astra@medium`, overrides any tier or effort (legacy `spec`, `security`, and `final` keys still parse, and the removed model name `sol` reads as `astra`).
+The `reviewers` line in `.full-send/config.md`, such as `reviewers: standard=astra@high, high=fable@high+astra@medium`, overrides any tier or effort (legacy `spec`, `security`, and `final` keys still parse, the removed model name `sol` reads as `astra`, and `sonnet` reads as `opus`).
 When `drive` is set and the diff changes runtime behavior, the drive runs once after `simplify` and review settle right before pushing, and re-runs after a push only if a post-push fix changes runtime behavior.
 With `merge-method: rebase`, `fixup!` commits created before the push are folded before pushing so CI and bots run once.
 Each run section lists every reviewer call's usage: Claude tokens, and for Codex (`astra`) the tokens and Codex plan percentages that `review-loop/codex-usage.sh` reads from Codex's session logs.
-`full-send`, `full-stop`, `quick-send`, and `babysit` run on Sonnet, and from an Opus or Fable session they delegate to a Sonnet child thread in T3 Code (passing a short intent and proof packet), or a Sonnet subagent outside it, unless the user names that model or the call has `keep-model`.
+`full-send`, `full-stop`, `quick-send`, and `babysit` run on Opus, and from a Sonnet, Haiku, or Fable session they delegate to an Opus child thread in T3 Code (passing a short intent and proof packet), or an Opus subagent outside it, unless the user names that model or the call has `keep-model`.
 
 `full-send` merges once the pull request is green, and `full-stop`, or a request not to merge, stops at the green pull request (disabling auto-merge and dequeuing before any push).
 `quick-send` stops before the push when the branch has an open pull request, when review-loop rates the change above Small / light or leaves a critical or major finding open, or when nothing exercised a changed behavior.

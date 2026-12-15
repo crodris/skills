@@ -6,7 +6,6 @@ Read by `review-loop` before every dispatch to resolve model ids, effort options
 
 | Name | Provider | Search | Pick | Effort key | Valid efforts | Default effort |
 | --- | --- | --- | --- | --- | --- | --- |
-| `sonnet` | `claudeAgent` | `sonnet` | latest id containing `sonnet` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | default |
 | `opus` | `claudeAgent` | `opus` | latest id containing `opus` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `fable` | `claudeAgent` | `fable` | latest id containing `fable` | `effort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `astra` | `codex` | `astra` | latest id containing `astra` | `reasoningEffort` | `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
@@ -20,7 +19,8 @@ Resolve T3 Code models with `orchestrator_capabilities` called with the row's se
 When `.full-send/config.md` on `origin/<base>` sets `reviewers`, it is a comma-separated list of `<slot>=<model>[@<effort>]`, joining parallel models with `+`, such as `reviewers: standard=astra@high, high=fable@high+astra@medium`.
 Valid slots are `small`, `standard`, `high`, and `confirm` (where `confirm` overrides the contained-fix confirm model in `lanes.md`).
 Legacy slots from older configs remain accepted: `spec` overrides `standard`, `security` overrides `high`, `final` adds one model to Round 1 of Standard and High-risk tiers if not already listed, and `standards` is ignored with an informational ledger line.
-The removed model name `sol` reads as `astra`, so an older line still parses.
+The removed model names `sol` and `sonnet` read as `astra` and `opus`, so an older line still parses.
+When a name read this way repeats a model already in its slot, the slot keeps that model once.
 Names are lowercase, and spaces around entries, `=`, `+`, and `@` are trimmed.
 Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknown slot, unknown model, unknown effort for that model's provider, or duplicate model in one slot), use the defaults in `lanes.md`, and record an informational ledger line that says why.
 
@@ -28,7 +28,7 @@ Ignore a corrupt `reviewers` slot (empty, malformed entry, repeated slot, unknow
 
 For every `delegate_task` reviewer, set `title` to the description in the Review section of `SKILL.md` (such as `review-loop: Review c88f198`), `task` to the full brief (since the child gets no history), and `target` to `{providerInstanceId: <Provider>, model: <picked id>, options: {<Effort key>: <effort>}}`.
 
-- **Claude (`sonnet`, `opus`, `fable`)**: run as a foreground `general-purpose` subagent with no checkout of its own (or `delegate_task` without `isolation` when the parent lacks `general-purpose`).
+- **Claude (`opus`, `fable`)**: run as a foreground `general-purpose` subagent with no checkout of its own (or `delegate_task` without `isolation` when the parent lacks `general-purpose`).
 - **Antigravity (`neon`)**: run through T3 Code's `delegate_task` with `role: "review"`, `mode: "async"`, no `isolation`, and a new `clientRequestId`.
 - **Codex (`astra`)**: first check the Codex soft cap with `bash <this skill's directory>/codex-usage.sh --current`.
   When stdout reports an active `5h` or `week` percentage at or above `90%`, mark Codex unavailable for the rest of this run and follow the Fallback section without dispatching Codex.
