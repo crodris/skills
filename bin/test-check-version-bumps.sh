@@ -2,8 +2,9 @@
 # test-check-version-bumps.sh - run bin/check-version-bumps.ts in a scratch git
 # repository and check that it fails when a skill or mod changes with its
 # plugin version unchanged, including a file with a non-ASCII name and a skill
-# folder a plugin gains or loses, and passes when the version changes, when
-# the plugin is new, or when the change is outside every plugin.
+# folder a plugin gains or loses, and an uncommitted or untracked file. It
+# passes when the version changes, when the plugin is new, or when the change is
+# outside every plugin, and it skips when the base is not in the repository.
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-version-bumps.ts"
@@ -33,12 +34,17 @@ commit base
 branch() { git -C "$dir" checkout -q -B change main; }
 
 # A case can also name text the output must hold, so a crash or a skipped plugin
-# does not count as the expected result.
-expect() {
-  name=$1 want=$2 text=${3:-} got=0
-  commit change
-  out=$(cd "$dir" && node "$SCRIPT" main 2>&1) || got=$?
+# does not count as the expected result. check runs on the working tree as it
+# is, and expect commits it first. A fourth argument names the base.
+check() {
+  name=$1 want=$2 text=${3:-} base=${4:-main} got=0
+  out=$(cd "$dir" && node "$SCRIPT" "$base" 2>&1) || got=$?
   if [ "$got" = "$want" ] && [[ $out == *"$text"* ]]; then echo "ok: $name"; else echo "FAIL: $name (exit $got, want $want)"; printf '%s\n' "$out"; failures=$((failures + 1)); fi
+}
+
+expect() {
+  commit change
+  check "$@"
 }
 
 branch
@@ -82,6 +88,23 @@ printf 'More.\n' >> "$dir/README.md"
 mkdir -p "$dir/skills/build2"
 printf 'Other.\n' > "$dir/skills/build2/SKILL.md"
 expect "a change outside every plugin, beside a folder with the same prefix, passes" 0
+
+branch
+printf 'More.\n' >> "$dir/skills/build/SKILL.md"
+check "an uncommitted skill change with the same plugin version fails" 1 "kit: 1 path(s) changed"
+marketplace 1.1.0 0.1.0
+check "an uncommitted skill change with an uncommitted new version passes" 0 "ok: kit changed"
+git -C "$dir" checkout -q -- .
+
+branch
+printf 'New.\n' > "$dir/mods/band/new.ts"
+check "an untracked mod file with the same version fails" 1 "band: 1 path(s) changed"
+rm "$dir/mods/band/new.ts"
+
+# A shallow CI clone has no origin/main, so the check has nothing to compare with.
+branch
+printf 'More.\n' >> "$dir/skills/build/SKILL.md"
+expect "a base that is not in the repository skips" 0 "skip: origin/main is not in this checkout" origin/main
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed." >&2

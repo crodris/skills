@@ -26,7 +26,8 @@ Write one sentence per line, in plain declarative sentences, with one term per c
 Update `README.md` and `skills/execute/README.md` wherever they describe the changed behavior.
 
 Update the version in the same pull request.
-`bin/check-version-bumps.ts` fails a pull request that changes a plugin's files and keeps its version.
+`bin/check-version-bumps.ts` fails a change that edits a plugin's files and keeps its version.
+It runs in pull request CI and on the verify line, so a quick send push is checked too.
 Each skill takes its version from its plugin's entry in `.claude-plugin/marketplace.json`.
 `bin/sync-versions.sh` copies each plugin version into its README heading and into the `SKILL.md` frontmatter of every skill the plugin claims.
 CI fails when running it would change a file.
