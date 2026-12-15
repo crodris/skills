@@ -258,6 +258,8 @@ fallback "$fable" "$fable"
 expect_exit "the same reviewer cannot fill both seats" 2
 fallback "fable:high:$SHA:medium:wait" "$astra"
 expect_exit "Fable can veto the fallback" 2
+fallback "fable:medium:$SHA:low:merge" "$astra"
+expect_exit "an assessment below high effort does not qualify" 2
 fallback "$fable" "astra:high:$SHA:low:wait"
 expect_exit "low risk without a merge recommendation does not qualify" 2
 fallback "fable:high:$OLD:low:merge" "$astra"
@@ -420,6 +422,14 @@ response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
 run 7 $SHA --repo o/r --bot coderabbit --interval 0
 expect_exit "--bot re-requests a skipped notice when the bot labeled a Major" 0
 expect_count "the labelled --bot re-request posts once" gh.log "pr comment 7 --repo o/r --body @coderabbitai review" 1
+
+case_dir
+finding pr-comments.json "coderabbitai[bot]" "$CR_MAJOR"
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review skipped: incremental reviews are disabled")" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$(status CodeRabbit SUCCESS "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
+run 7 $SHA --repo o/r --bot coderabbit --interval 0
+expect_exit "a rate limit after a --bot re-request exits 6" 6
+expect_count "a rate-limited --bot re-request cannot start the fallback" out "coderabbit fallback candidate" 0
 
 case_dir
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"

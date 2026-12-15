@@ -388,7 +388,7 @@ check_clean_bots() {
       case $path in
         pulls/*/reviews)
           if [ "${#fallback[@]}" -gt 0 ] && [ "$bot" = coderabbit ]; then
-            reviewed=$(jq -sr --arg l "$login" 'add | any(.[]; (.user.login | sub("\\[bot\\]$"; "")) == $l)' <<<"$out") ||
+            reviewed=$(jq -sr --arg l "$login" 'add | any(.[]; (.user.login // "" | sub("\\[bot\\]$"; "")) == $l)' <<<"$out") ||
               finish forge "cannot verify CodeRabbit review history"
           fi
           if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
@@ -686,7 +686,8 @@ while :; do
       closed) finish closed "pull request is $(v .state), not OPEN" ;;
       unavailable)
         if v -e '.bots.coderabbit == "rate-limited" and all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
-          ! member coderabbit "$forced" && ! member coderabbit "$retry"; then
+          ! member coderabbit "$forced" && ! member coderabbit "$retry" &&
+          [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
           echo "coderabbit fallback candidate: $sha"
         fi
         finish unavailable "$(unavailable_bots)"
