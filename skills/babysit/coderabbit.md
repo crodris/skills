@@ -66,6 +66,7 @@ Call `list_scheduled_tasks`.
 Return `BLOCKED` without scheduling if the id already exists or the run section records two retries for this head.
 Call `schedule_task` with title and `clientRequestId` `<id>`, `schedule` `{type: "once", runAt: "<time>"}`, `bindToCurrentThread: true`, and `sendMode: "auto"`.
 Its prompt names the pull request, `<owner/name>`, the head SHA, and this run's skill, mode, and merge method, and asks that skill to resume with a babysit pass that passes `--retry coderabbit` on that SHA.
+While babysit holds simplifier findings no triage has handled, the prompt also names the simplifier's thread id from babysit's inputs, never one read from pull request text.
 When `schedule_task` returns an error or no task, record nothing and return `BLOCKED` with its error.
 Record the id in the run section through `../file-pr/SKILL.md`.
 On its `FAIL`, call `delete_scheduled_task` with the task, and return `BLOCKED` naming both results.

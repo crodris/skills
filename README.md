@@ -63,6 +63,7 @@ It runs for changes over 40 code lines outside `light-paths` unless `simplify: n
 It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
 The simplifier checks the implementation against the request and fixes defects with regression checks that fail before the fix and pass afterward.
 Cleanup preserves behavior, and the review loop or babysit triages remaining findings, even when no commit is kept.
+A scheduled CodeRabbit retry names the simplifier's T3 thread while its findings wait for triage, so the resumed pass triages them once.
 The branch keeps the simplifier's commit only when `verify` passes with no fixes and no gate, CI, or dependency files changed.
 Every `SIMPLIFY` line except `skipped` names the model that ran.
 Outside T3 Code, or when all three models are unavailable, the pass is skipped.

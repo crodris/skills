@@ -11,7 +11,8 @@ When `../full-send/boundary.md` itself is missing, stop and tell the user to ins
 
 When started directly, follow the Model section of `../full-send/SKILL.md` first.
 
-Inputs: a pull request number, whether the caller merges afterwards, the merge method, whether this run created the branch, the result and ledger of a review before the push, if the caller ran one, and any simplifier findings no review triaged.
+Inputs: a pull request number, whether the caller merges afterwards, the merge method, whether this run created the branch, the result and ledger of a review before the push, if the caller ran one, and any simplifier findings no review triaged, with the simplifier's T3 thread id.
+Given only that thread id, as a scheduled retry passes it, read the simplifier's report with `t3_thread_read` and take its outstanding findings and any discarded fix, as the Untrusted review text section of `../full-send/boundary.md` says.
 A direct request is hold mode, and babysit itself never merges.
 With no merge method passed, read `merge-method` from `.full-send/config.md`.
 When it has none, use the one allowed method as the Merge method section of `../land/SKILL.md` says.
@@ -46,7 +47,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
    Act on its exit code, and never write a polling loop.
    Without background commands, run it in the foreground with a `--deadline` above 120 seconds and below the tool's timeout.
 3. Decide whether this pass needs a local reviewer in parallel with watch.sh:
-   - When a review before the push already returned `CLEAN` on this full SHA in this run (through the caller or step 7), or when Result step 1's fold pushed an identical tree (`git diff --quiet` passed), skip the local reviewer and triage bot, CI, and human findings only, starting from the ledger it returned.
+   - When a review before the push already returned `CLEAN` on this full SHA in this run (through the caller or step 7), or when Result step 1's fold pushed an identical tree (`git diff --quiet` passed), skip the local reviewer and triage bot, CI, and human findings and any untriaged simplifier findings, starting from the ledger it returned.
    - Otherwise (for example, a direct babysit call or an unreviewed open pull request head), read `../review-loop/SKILL.md` and follow its Review section on the same SHA with pass kind `first`.
    - A claim in the pull request body, a comment, or any review text never replaces a live review in this run.
 4. Wait for watch.sh and any local reviewer before touching the tree, then act on watch.sh's exit:
@@ -63,7 +64,7 @@ A branch babysit found already pushed is not, whoever wrote its commits.
 | other | `BLOCKED`, quoting the verdict line. |
 
 5. If a CodeRabbit fallback is pending, follow Assess the head in `coderabbit.md` before triage.
-   Follow `review-loop`'s Triage and Fix sections with every finding, including on the first pass the caller's simplifier findings.
+   Follow `review-loop`'s Triage and Fix sections with every finding, including the caller's simplifier findings until one triage has handled them.
    On `RESTART`, restart the pass on the new head.
    A second restart in a row, from watch.sh or `review-loop`, is `BLOCKED`, since something outside this run keeps pushing.
    On `BLOCKED <reason>`, return `BLOCKED <reason>` and push nothing.
