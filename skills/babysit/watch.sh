@@ -259,7 +259,8 @@ def bot_status($b):
       ) as $settled
     | (any($checks[]; bot_check($b) and .status != "COMPLETED") or $status.state == "PENDING") as $progress
     | ($status != null or ($reviews | length) > 0 or ($comments | length) > 0
-       or any($checks[]; bot_check($b))) as $seen
+       or any($checks[]; bot_check($b))
+       or ($b.history == true and $cr.limit != null and ($cr.limit.at | fresh($since)))) as $seen
     | ([$notices[] | select(.kind == "out-of-credits")] | first) as $credits
     | ([$notices[] | select(.kind == "rate-limited")] | first) as $limited
     | ([$notices[] | select(.kind == "rerequest")] | first) as $rerequest
@@ -268,8 +269,6 @@ def bot_status($b):
       elif $credits then {state: "out-of-credits", notice: $credits.text}
       elif $settled then {state: "settled"}
       elif $limited and $posts and $since == null then {state: "rerequest", notice: $limited.text}
-      elif $limited and $b.history == true and ($cr.limit.retryAt // "" | . != "" and (fromdateiso8601 > now))
-        then {state: "rate-limited", notice: $limited.text}
       elif $limited then {state: "rate-limited", notice: $limited.text}
       elif $rerequest then {state: "rerequest", notice: $rerequest.text}
       else {state: "pending"} end
@@ -293,7 +292,7 @@ def bot_status($b):
     pr: (if $pr.state != "OPEN" then "closed" elif $pr.headRefOid != $sha then "moved" else "open" end),
     state: $pr.state,
     head: $pr.headRefOid,
-    require_head_review: ($pr.body | contains("<!-- coderabbit:require-head-review -->")),
+    require_head_review: ($pr.body // "" | contains("<!-- coderabbit:require-head-review -->")),
     checks: {
       passed: ($checks | map(select(.kind == "passed")) | length),
       failed: ($checks | map(select(.kind == "failed")) | length),
@@ -788,11 +787,11 @@ coderabbit_lines() {
 }
 
 coderabbit_retry() {
-  local id
-  if [ -n "$(cr_get '.limit.retryAt // empty')" ]; then
-    id="coderabbit-retry:$repo#$pr:${sha:0:7}:$(cr_get '.limit.at | fromdateiso8601')"
-    cr_get --argjson now "$(date +%s)" --arg id "$id" '"coderabbit retry: \(.limit.retryAt) in \([(.limit.retryAt | fromdateiso8601) - $now, 0] | max)s, id \($id)"'
-  fi
+  local since
+  since=$(jq -r '.coderabbit // "null"' <<<"$rerequested")
+  cr_get --argjson since "$since" --argjson now "$(date +%s)" --arg prefix "coderabbit-retry:$repo#$pr:${sha:0:7}" \
+    'select(.limit.retryAt != null and .limit.at != null and ($since == null or (.limit.at | fromdateiso8601) >= $since))
+     | "coderabbit retry: \(.limit.retryAt) in \([(.limit.retryAt | fromdateiso8601) - $now, 0] | max)s, id \($prefix):\(.limit.at | fromdateiso8601)"'
 }
 
 start=$SECONDS failures=0 shown='' error='' required='' first_base='' recorded=''
@@ -844,11 +843,14 @@ while :; do
   fi
   [ "$failures" -lt "$MAX_FAILED_POLLS" ] || finish forge "${error//$'\n'/ }"
   if [ -n "$verdict" ] && [ $((SECONDS - start)) -ge "$silent_after" ] && [ -n "$(silent_bots)" ]; then
+    coderabbit_lines
     finish unavailable "$(silent_verdict "$silent_after")"
   fi
   if [ $((SECONDS - start)) -ge "$deadline" ]; then
-    [ -z "$verdict" ] || [ -z "$(silent_bots)" ] ||
+    if [ -n "$verdict" ] && [ -n "$(silent_bots)" ]; then
+      coderabbit_lines
       finish unavailable "$(silent_verdict "$deadline")"
+    fi
     if [ -n "$verdict" ]; then
       if member coderabbit "$retry" && member coderabbit "$(wanted)" && waiting_retry; then
         coderabbit_retry

@@ -502,6 +502,14 @@ expect_count "a local retry delay does not schedule an expired notice" out "code
 
 case_dir
 cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+run 7 $SHA --repo o/r --retry coderabbit --silent-after 0 --interval 0 --deadline 1
+expect_exit "a summary-only rate limit held past --silent-after exits 4 instead of silent" 4
+expect_in "a summary-only rate limit held past the deadline prints the retry line" out "coderabbit retry: 2099-01-01T00:38:00Z"
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
 { summary_limit "$SHA"; request 2020-01-01T00:07:00Z; } | jq -s . > "$dir/pr-issue-comments.json"
 response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
 response OPEN $SHA '[]' "$BUILD" "$CR_DONE" > "$dir/2.json"
@@ -527,6 +535,15 @@ WATCH_REFRESH=0 run 7 $SHA --repo o/r --retry coderabbit --interval 0
 expect_exit "a rate limit written into the summary after the retry exits 6" 6
 expect_count "a second rate limit is never re-requested" gh.log "pr comment" 1
 expect_in "the new notice names a new retry" out "id coderabbit-retry:o/r#7:${SHA:0:7}:4070908800"
+
+case_dir
+cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+response OPEN $SHA '[]' "$BUILD" "$(check_run CodeRabbit COMPLETED NEUTRAL "Review rate limited" 2099-01-01T00:00:00Z)" > "$dir/2.json"
+run 7 $SHA --repo o/r --retry coderabbit --interval 0
+expect_exit "a fresh rate-limited check run after --retry exits 6 without a new summary" 6
+expect_count "a stale summary from before --retry prints no retry line" out "coderabbit retry:" 0
 
 case_dir
 cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
@@ -1141,6 +1158,14 @@ expect_in "the verdict names the silent Greptile" out "greptile silent: no statu
 expect_count "it ends on the first poll" gh.log "api graphql" 1
 
 case_dir
+summary_limit "$SHA" | jq -s . > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" "$LIMITED_CR" > "$dir/1.json"
+run 7 $SHA --repo o/r --bot coderabbit --bot greptile --silent-after 0 --interval 0 --deadline 30
+expect_exit "a rate-limited CodeRabbit with a wait beside a silent Greptile exits 6" 6
+expect_in "a rate-limited CodeRabbit beside a silent Greptile still prints its retry line" out "coderabbit retry: 2020-01-01T00:44:00Z"
+expect_count "a silent Greptile prevents the fallback candidate" out "coderabbit fallback candidate" 0
+
+case_dir
 SUITES='[]' response OPEN $SHA "[$(review greptile-apps $SHA "Rate limit exceeded")]" > "$dir/1.json"
 WATCH_GRACE=60 run 7 $SHA --repo o/r --bot greptile --interval 0 --deadline 1
 expect_exit "a rate-limited bot inside the grace window with no checks registered does not exit 6" 4
@@ -1657,6 +1682,9 @@ jq -n --arg s "$SHA" '{id: 202, in_reply_to_id: 201, pull_request_review_id: 9, 
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 clean_bots
 expect_exit "a CodeRabbit reply in a thread does not clear a Major" 6
+jq -n --arg s "$SHA" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, state: "COMMENTED", submitted_at: "2020-01-01T00:05:00Z", body: ""}]' > "$dir/pr-reviews.json"
+clean_bots
+expect_exit "an empty review without an id does not match an inline comment without a review id" 6
 
 case_dir
 jq -n --arg s "$SHA" '[{user: {login: "coderabbitai[bot]"}, commit_id: $s, state: "DISMISSED", submitted_at: "2020-01-01T00:05:00Z", body: "Actionable comments posted: 0"}]' > "$dir/pr-reviews.json"

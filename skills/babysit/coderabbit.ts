@@ -114,7 +114,7 @@ function decide(input: Item) {
 
   const reviews = items(input, 'reviews').filter(mine)
   const inline = items(input, 'comments').filter((item) => mine(item) && item.in_reply_to_id == null)
-  const parents = new Set(inline.map((comment) => comment.pull_request_review_id))
+  const parents = new Set(inline.map((comment) => comment.pull_request_review_id).filter((id) => id != null))
   const all = items(input, 'issueComments')
   const issueComments = all.filter(mine)
   const commits = items(input, 'commits').map((item) => ({
@@ -179,12 +179,13 @@ function decide(input: Item) {
   )
 
   const lastHeadReview = latest(events.filter((event) => same(event.commit, head)).map((event) => event.at))
-  const current = limits
-    .filter((limit) => limit.heads.includes(head) && limit.at !== null && (lastHeadReview === null || limit.at > lastHeadReview))
+  const headLimits = limits.filter((limit) => limit.heads.includes(head))
+  const current = headLimits
+    .filter((limit) => limit.at !== null && (lastHeadReview === null || limit.at > lastHeadReview))
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]
   // A request made before <head> existed, or answered for it, waits on nothing.
   const headAt = commits.find((commit) => same(commit.sha, head))?.at ?? null
-  const answered = latest([headAt, lastHeadReview, ...limits.filter((limit) => limit.heads.includes(head)).map((limit) => limit.at)])
+  const answered = latest([headAt, lastHeadReview, ...headLimits.map((limit) => limit.at)])
   const requestedAt = latest(
     all.filter((comment) => /^@coderabbitai\s+(full\s+)?review\b/i.test(text(comment.body).trim())).map((comment) => time(comment.created_at)),
   )
