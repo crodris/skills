@@ -32,17 +32,18 @@ commit base
 
 branch() { git -C "$dir" checkout -q -B change main; }
 
-# A failing case also names the plugin it expects, so a crash does not count as a pass.
+# A case can also name text the output must hold, so a crash or a skipped plugin
+# does not count as the expected result.
 expect() {
-  name=$1 want=$2 plugin=${3:-} got=0
+  name=$1 want=$2 text=${3:-} got=0
   commit change
   out=$(cd "$dir" && node "$SCRIPT" main 2>&1) || got=$?
-  if [ "$got" = "$want" ] && [[ -z $plugin || $out == *"$plugin: "*"is still"* ]]; then echo "ok: $name"; else echo "FAIL: $name (exit $got, want $want)"; printf '%s\n' "$out"; failures=$((failures + 1)); fi
+  if [ "$got" = "$want" ] && [[ $out == *"$text"* ]]; then echo "ok: $name"; else echo "FAIL: $name (exit $got, want $want)"; printf '%s\n' "$out"; failures=$((failures + 1)); fi
 }
 
 branch
 printf 'More.\n' >> "$dir/skills/build/SKILL.md"
-expect "a skill change with the same plugin version fails" 1 kit
+expect "a skill change with the same plugin version fails" 1 "kit: 1 file(s) changed"
 
 branch
 printf 'More.\n' >> "$dir/skills/build/SKILL.md"
@@ -51,22 +52,22 @@ expect "a skill change with a new plugin version passes" 0
 
 branch
 printf 'More.\n' >> "$dir/mods/band/hook.ts"
-expect "a mod change with the same version fails" 1 band
+expect "a mod change with the same version fails" 1 "band: 1 file(s) changed"
 
 branch
-printf 'New.\n' > "$dir/skills/build/r\303\251sum\303\251.md"
-expect "a new file with a non-ASCII name and the same plugin version fails" 1 kit
+printf 'New.\n' > "$dir/skills/build/"$'r\303\251sum\303\251.md'
+expect "a new file with a non-ASCII name and the same plugin version fails" 1 "kit: 1 file(s) changed"
 
 branch
 marketplace 1.0.0 0.1.0 '"./build"'
 rm -r "$dir/skills/lint"
-expect "a skill removed from its plugin with the same version fails" 1 kit
+expect "a skill removed from its plugin with the same version fails" 1 "kit: 1 file(s) changed"
 
 branch
 printf '{"plugins": [{"name": "kit", "version": "1.0.0", "source": "./skills", "skills": ["./build", "./lint"]}, {"name": "band", "version": "0.1.0", "source": "./mods/band/"}, {"name": "new", "version": "0.1.0", "source": "./mods/new"}]}\n' > "$dir/.claude-plugin/marketplace.json"
 mkdir -p "$dir/mods/new"
 printf 'New.\n' > "$dir/mods/new/hook.ts"
-expect "a plugin the base does not have passes" 0
+expect "a plugin the base does not have passes" 0 "ok: new changed"
 
 branch
 printf 'More.\n' >> "$dir/README.md"
