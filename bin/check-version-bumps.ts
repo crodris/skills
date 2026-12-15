@@ -1,7 +1,8 @@
 // check-version-bumps.ts - fails when the commits since <base> change files of a
 // plugin whose version in .claude-plugin/marketplace.json is the same as on <base>.
 // A plugin's files are the skill folders its "skills" list names, or its whole
-// source folder when it has no list, such as a mod under mods/.
+// source folder when it has no list, such as a mod under mods/. Folders it claimed
+// on <base> count too, so removing a skill from a plugin needs a new version.
 // A plugin that <base> does not have yet needs no new version.
 //
 // Usage: node bin/check-version-bumps.ts <base>
@@ -14,6 +15,9 @@ type Plugin = { name: string; version: string; folders: string[] }
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' })
 
+// No trailing slash, so `${folder}/` matches exactly the files inside it.
+const folder = (path: string) => posix.normalize(path).replace(/\/+$/, '')
+
 function parsePlugin(entry: unknown): Plugin {
   if (typeof entry !== 'object' || entry === null) throw new Error(`${MARKETPLACE} has a plugin entry that is not an object`)
   // Parsed JSON: each field reads as unknown and is narrowed below.
@@ -21,11 +25,11 @@ function parsePlugin(entry: unknown): Plugin {
   if (typeof name !== 'string' || typeof version !== 'string' || typeof source !== 'string') {
     throw new Error(`${MARKETPLACE} has a plugin entry without a string name, version, and source`)
   }
-  if (skills === undefined) return { name, version, folders: [posix.normalize(source)] }
+  if (skills === undefined) return { name, version, folders: [folder(source)] }
   if (!Array.isArray(skills) || !skills.every((skill) => typeof skill === 'string')) {
     throw new Error(`${MARKETPLACE}: plugin ${name} has a "skills" list that is not all strings`)
   }
-  return { name, version, folders: skills.map((skill) => posix.join(source, skill)) }
+  return { name, version, folders: skills.map((skill) => folder(posix.join(source, skill))) }
 }
 
 function plugins(commit: string): Plugin[] {
@@ -43,14 +47,17 @@ if (!base) {
 }
 
 const forkPoint = git('merge-base', base, 'HEAD').trim()
-const changed = git('diff', '--name-only', '--no-renames', forkPoint, 'HEAD').split('\n').filter(Boolean)
-const baseVersions = new Map(plugins(forkPoint).map((plugin) => [plugin.name, plugin.version]))
+// -z prints paths with non-ASCII characters as they are, not quoted.
+const changed = git('diff', '--name-only', '--no-renames', '-z', forkPoint, 'HEAD').split('\0').filter(Boolean)
+const basePlugins = new Map(plugins(forkPoint).map((plugin) => [plugin.name, plugin]))
 
 let failed = false
 for (const plugin of plugins('HEAD')) {
-  const files = changed.filter((file) => plugin.folders.some((folder) => file.startsWith(`${folder}/`)))
+  const before = basePlugins.get(plugin.name)
+  const folders = [...plugin.folders, ...(before?.folders ?? [])]
+  const files = changed.filter((file) => folders.some((dir) => file.startsWith(`${dir}/`)))
   if (files.length === 0) continue
-  if (baseVersions.get(plugin.name) === plugin.version) {
+  if (before?.version === plugin.version) {
     failed = true
     console.error(`${plugin.name}: ${files.length} file(s) changed but the version is still ${plugin.version}, such as ${files[0]}.`)
     console.error(`  Update its "version" in ${MARKETPLACE} and run bin/sync-versions.sh.`)
