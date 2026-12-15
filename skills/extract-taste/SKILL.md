@@ -17,7 +17,8 @@ Run [measure.ts](measure.ts) here with one literal source argument.
 - Local PNG or JPEG: `node measure.ts image 'path/to/image.png'`
 
 Set `--theme dark|light` for a requested theme.
-For missing content or theme conflicts, add a supplied `--screenshot 'shot.png'`.
+For missing content or theme conflicts, add one viewport with `--screenshot 'shot.png'`.
+Use portrait for phone and landscape for desktop.
 
 Use only public pages without secrets in their URLs.
 The [loader](source.ts) accepts one HTTPS page and 40 same-origin stylesheets over public IPv4.
@@ -39,9 +40,9 @@ Check each label's contrast against its paired background.
 Measurements reflect the end of finite CSS animations.
 Treat font families as hints and null values as unknown.
 Flag incomplete screens and identify estimates.
-Images give only dimensions, a palette and `scheme`, never layout, type or motion.
+Images give only dimensions, palette and `scheme`.
 Report `schemeMismatch`.
-Prefer the supplied target palette when themes conflict.
+Prefer the supplied palette for conflicts.
 Label `tentative` type, from opacity-hidden elements, unconfirmed.
 
 Write local `taste/<project-name>/index.html` with inline CSS.

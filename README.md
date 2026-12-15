@@ -114,7 +114,9 @@ It runs best in T3 Code, which starts members across Claude, Codex, and Antigrav
 It can also estimate a palette from a PNG or JPEG.
 For a page, `--theme dark` or `--theme light` sets the browser preference.
 The skill samples the first screen and flags pages that ignore the requested theme.
-Add `--screenshot path/to/reference.png` to check the saved palette against the closest screen width.
+Add `--screenshot path/to/reference.png` to compare the screenshot's color scheme with the page.
+Use a single viewport capture.
+Landscape images select desktop and portrait or square images select phone, regardless of pixel density.
 Treat hidden type sizes as tentative when the page is incomplete.
 The agent builds a static HTML canvas from the measurements without reading source text, screenshots, or scripts itself.
 Pages that require JavaScript or external assets may yield incomplete results.
@@ -131,7 +133,7 @@ A layout choice preserves your design system.
 Routine edits and supplied final designs skip the comparison.
 The [companion skills](skills/frontend-design-pipeline/SKILL.md#companion-skills) include optional tools for inspiration, reference matching, private presentation, review, and motion.
 `bin/check-pipeline-skills.sh` checks required skills and installed optional skills against the companion table and their recorded versions.
-It rejects a skill installed from a different repository, even if the name matches.
+It checks both the repository name and the GitHub clone URL before downloading anything.
 
 ### html-comms (v1.1.0)
 

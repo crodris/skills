@@ -33,9 +33,15 @@ for name, (use, source) in skills.items():
     if use == "Optional" and name not in entries and not os.path.lexists(os.path.join(installed, name)):
         continue
     entry = entries.get(name, {})
-    if entry and entry.get("source") != source:
+    url = entry.get("sourceUrl", "")
+    repo = f"https://github.com/{source}"
+    if entry and (entry.get("source") != source or url not in (repo, repo + ".git")):
         sys.exit(f"Wrong source for {name}. Install it from {source}.")
-    print(name, entry.get("sourceUrl", ""), entry.get("ref") or "", os.path.dirname(entry.get("skillPath", "")), sep="\x1f")
+    ref = entry.get("ref") or ""
+    path = os.path.dirname(entry.get("skillPath", ""))
+    if re.search(r"[\x00-\x1f]", ref + path):
+        sys.exit(f"Invalid lock fields for {name}.")
+    print(name, url, ref, path, sep="\x1f")
 PY
 
 failures=0

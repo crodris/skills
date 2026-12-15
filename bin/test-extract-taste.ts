@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import https from 'node:https'
-import { syncBuiltinESMExports } from 'node:module'
+import { createRequire, syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -49,13 +49,18 @@ test('URLs are public HTTPS without credentials or custom ports', () => {
 
 test('the loader limits requests to the selected page and its same-origin styles', async t => {
   const calls: URL[] = []
+  let lookups = 0
   t.mock.method(https, 'get', (url: URL, options: https.RequestOptions, receive: (res: PassThrough) => void) => {
     calls.push(url)
     assert.ok(options.agent instanceof https.Agent)
     assert.notEqual(options.agent, https.globalAgent)
     assert.equal(options.agent.maxSockets, 3)
     assert.ok(options.lookup)
-    options.lookup('elsewhere.example', {}, (_, address) => assert.equal(address, '93.184.216.34'))
+    options.lookup('elsewhere.example', {}, (error, address) => {
+      assert.ifError(error)
+      assert.equal(address, '93.184.216.34')
+      lookups++
+    })
     const response = Object.assign(new PassThrough(), {
       statusCode: url.pathname === '/redirect' ? 302 : 200,
       headers: { 'content-type': url.pathname.endsWith('.css') ? 'text/css' : 'text/html' },
@@ -93,6 +98,7 @@ test('the loader limits requests to the selected page and its same-origin styles
   const attempts = calls.length
   await assert.rejects(heavy.stylesheet(new URL('/after.css', origin)))
   assert.equal(calls.length, attempts)
+  assert.equal(lookups, calls.length)
 })
 
 test('a page can supply styles but no arbitrary strings, links, instructions or scripts', () => {
@@ -187,13 +193,24 @@ test('a requested theme applies the color preference and a page that ignores it 
   assert.deepEqual(plain.screens.map((s: Screen) => [s.scheme, s.schemeMismatch]), [['light', undefined], ['light', undefined]])
 })
 
-test('the first screen determines the theme even when lower sections use another color', () => {
+test('the first screen determines the theme even when lower sections use another color', async t => {
   const html = `<style>body{margin:0;background:white}main,section{height:100vh}section{background:#111}
     @media(max-width:600px){main{background:#111}}</style>
     <main>MARKER</main><section>MARKER</section><section>MARKER</section>`
-  const result = JSON.parse(fixture('html', html, { args: ['--theme', 'light'], screenshot: blackPNG }))
+  const { chromium }: typeof import('playwright-core') = createRequire(import.meta.url)('playwright-core')
+  const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
+  t.after(() => browser.close())
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, offline: true, javaScriptEnabled: false,
+  })
+  await page.setContent(html)
+  const result = JSON.parse(fixture('html', html, { args: ['--theme', 'light'], screenshot: await page.screenshot() }))
+  assert.equal(result.screenshot.width, 1170)
   assert.deepEqual(result.screens.map((s: Screen) => [s.backdrop, s.schemeMismatch]), [['#ffffff', false], ['#111111', true]])
   assert.equal(result.screenshot.schemeMismatch, false)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const desktop = JSON.parse(fixture('html', html, { screenshot: await page.screenshot() }))
+  assert.equal(desktop.screenshot.schemeMismatch, false)
 })
 
 test('a screenshot adds a separate palette and flags a scheme that differs from the page', () => {

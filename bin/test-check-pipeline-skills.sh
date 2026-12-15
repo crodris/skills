@@ -20,7 +20,7 @@ scratch() {
   git -C "$dir/upstream" add .
   git -C "$dir/upstream" -c user.name=t -c user.email=t@t commit -qm init
   cp -R "$dir/upstream/skills/demo" "$dir/upstream/skills/other" "$dir/installed/"
-  printf '{"skills": {"demo": {"source": "someone/demo", "sourceUrl": "file://%s/upstream", "skillPath": "skills/demo/SKILL.md"}, "other": {"source": "someone/demo", "sourceUrl": "file://%s/upstream", "skillPath": "skills/other/SKILL.md"}}}\n' "$dir" "$dir" > "$dir/lock.json"
+  printf '{"skills": {"demo": {"source": "someone/demo", "sourceUrl": "https://github.com/someone/demo.git", "skillPath": "skills/demo/SKILL.md"}, "other": {"source": "someone/demo", "sourceUrl": "https://github.com/someone/demo.git", "skillPath": "skills/other/SKILL.md"}}}\n' > "$dir/lock.json"
   echo "$dir"
 }
 
@@ -30,7 +30,9 @@ omit_optional_entry() {
 
 expect() {
   name=$1 want=$2 dir=$3
-  if SKILL_LOCK="$dir/lock.json" SKILLS_DIR="$dir/installed" "$dir/repo/bin/check-pipeline-skills.sh" >/dev/null 2>&1; then got=0; else got=1; fi
+  if GIT_ALLOW_PROTOCOL=file GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$dir/upstream.insteadOf" \
+    GIT_CONFIG_VALUE_0=https://github.com/someone/demo.git \
+    SKILL_LOCK="$dir/lock.json" SKILLS_DIR="$dir/installed" "$dir/repo/bin/check-pipeline-skills.sh" >/dev/null 2>&1; then got=0; else got=1; fi
   if [ "$got" = "$want" ]; then echo "ok: $name"; else echo "FAIL: $name (exit $got, want $want)"; failures=$((failures + 1)); fi
   rm -rf "$dir"
 }
@@ -44,6 +46,18 @@ mv "$dir/table" "$dir/repo/skills/frontend-design-pipeline/SKILL.md"
 expect "same name from a different source fails" 1 "$dir"
 
 dir=$(scratch)
+sed 's|"source": "someone/demo"|"source": "previous/demo"|g' "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
+expect "matching clone URL with a different source fails" 1 "$dir"
+
+dir=$(scratch)
+sed "s|https://github.com/someone/demo.git|file://$dir/upstream|g" "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
+expect "matching source with a different clone URL fails" 1 "$dir"
+
+dir=$(scratch)
+sed 's|skills/demo/|skills/d\\u0000emo/|' "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
+expect "control characters in lock fields fail before the shell reads them" 1 "$dir"
+
+dir=$(scratch)
 mkdir -p "$dir/installed/demo/__pycache__"
 printf 'bytecode\n' > "$dir/installed/demo/__pycache__/x.pyc"
 expect "__pycache__ is ignored" 0 "$dir"
@@ -53,9 +67,9 @@ printf 'demo skill\r\n' > "$dir/installed/demo/SKILL.md"
 expect "an install that differs only in line endings matches" 0 "$dir"
 
 dir=$(scratch)
-mv "$dir/upstream" "$dir/upstream←"
-sed 's|/upstream"|/upstream←"|g' "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
-expect "a source outside the Windows code page matches" 0 "$dir"
+git -C "$dir/upstream" branch 'ref←'
+sed 's|"source":|"ref":"ref←","source":|g' "$dir/lock.json" > "$dir/lock.new" && mv "$dir/lock.new" "$dir/lock.json"
+expect "a ref outside the Windows code page matches" 0 "$dir"
 
 dir=$(scratch)
 printf 'local edit\n' >> "$dir/installed/other/SKILL.md"

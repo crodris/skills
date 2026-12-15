@@ -211,8 +211,9 @@ async function measure(browser: Browser, { mode, input, theme, screenshot }: Opt
     })
   }
   if (!shot) return { theme, screens }
-  const nearest = screens.reduce((a, b) => Math.abs(b.viewport - shot.width) < Math.abs(a.viewport - shot.width) ? b : a)
-  return { theme, screens, screenshot: { ...shot, schemeMismatch: shot.scheme !== nearest.scheme } }
+  const [desktop, phone] = screens
+  const target = shot.width > shot.height ? desktop : phone
+  return { theme, screens, screenshot: { ...shot, schemeMismatch: shot.scheme !== target.scheme } }
 }
 
 function browserEnvironment(): Record<string, string> {
