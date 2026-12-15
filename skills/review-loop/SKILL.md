@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.6.0
+version: 5.7.0
 ---
 
 # Review loop
@@ -45,11 +45,12 @@ Describe each as `review-loop: <Role> <the SHA's first 7 characters>`, such as `
 Brief each with the full SHA, `git diff --stat "origin/$base...<sha>"`, what changed and why, the verify status, the severity definitions below quoted word for word, and the read-only rule: read the change with `git show <sha>:<path>` and rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code (tests, builds, or scripts), and never write files, push, post, merge, or modify the pull request.
 
 A reviewer that returns nothing usable, or ends on an error or timeout, follows `models.md`'s Fallback section.
+Require the report check in `models.md` before triage of each dispatch.
 Record one usage line per reviewer call in the ledger (`U<n> <role> (<model>) <sha7>: <usage>`), recording the usage `models.md` gives for Codex models and the subagent tool's `tokens=<n>` (or `not exposed`) for others.
 
 ## Triage
 
-1. Collect findings from every surface: the reviewers, inline comments, summary comments, review bodies, and bot summaries in the pull request body.
+1. Collect findings from every surface: the reviewers, inline comments, summary comments, review bodies, bot summaries in the pull request body, and any simplifier findings the caller passed.
    Read inline threads as the GraphQL calls section of `../babysit/bots.md` says, and skip resolved or outdated threads.
 2. Re-read the head, and when it is no longer the pinned SHA, discard every result except the usage lines and return `RESTART`.
 3. When another pull request already makes this one obsolete, return `BLOCKED` naming it, and ask before closing this one.

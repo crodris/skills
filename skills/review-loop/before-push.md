@@ -3,7 +3,7 @@
 Read by `full-send` step 3 and by `babysit` before pushing fixes, so every push lands clean and CI runs once without fix pushes canceling it.
 A round is one Review, Triage, and Fix on local commits, a pass that pushes nothing.
 
-Inputs: the committed head, `base`, the pull request if one is open, what changed and why (including any intent packet), the pass kind, the merge method, whether the branch is exclusively this run's, the ledger so far, and whether to run `drive` once review is clean.
+Inputs: the committed head, `base`, the pull request if one is open, what changed and why (including any intent packet), any simplifier findings, the pass kind, the merge method, whether the branch is exclusively this run's, the ledger so far, and whether to run `drive` once review is clean.
 
 ## Rounds
 

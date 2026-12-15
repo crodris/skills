@@ -11,7 +11,7 @@
 #   <bot> is coderabbit or greptile.
 #   --no-grace sets SETTLE_GRACE to 0 for an already-watched SHA while still
 #   enforcing required checks and the no-checks-registered guard.
-#   --require-clean-bots exits 9 when any own_severity bot (such as CodeRabbit)
+#   --require-clean-bots exits 9 when CodeRabbit, the own_severity bot,
 #   has a Critical or Major finding still open on <head-sha>: a review body on
 #   that SHA, an overflow issue comment for it, or an inline comment the bot
 #   posted on that SHA (original_commit_id) or that sits on it (commit_id) with
@@ -20,12 +20,28 @@
 #   head and since resolved does not count. A thread still open on a comment whose
 #   line has since changed keeps an older commit_id, so it does not count either.
 #
+# CodeRabbit's reviews, inline comments, and issue comments go through
+# coderabbit.ts, which says whether CodeRabbit owes its first review, owes a
+# review of a fix for a Critical or Major it labeled, or owes none. A CodeRabbit
+# that owes none settles on any skip, rate limit, or silence, and its running
+# check still counts as pending. That read runs when a poll first shows
+# CodeRabbit unsettled, when its notice changes, every WATCH_REFRESH seconds
+# while a request is pending, right before each re-request and the deadline
+# retry line, and in the final check. A rate-limit block in CodeRabbit's summary
+# that names <head-sha> is a notice, and an unanswered `@coderabbitai review`
+# counts as this run's post. A rate limit in CodeRabbit's check run or status on
+# <head-sha> answers an earlier request, as a summary notice does. A CodeRabbit
+# check run or status counts as a review only when it completed at or after the
+# pull request's creation, so a shared commit reviewed under another pull request
+# settles nothing.
 # A rate limit on --bot coderabbit prints a fallback candidate line when
-# other bots settled, this run posted no CodeRabbit re-request, and CodeRabbit
-# has no review on the pull request. --coderabbit-fallback requires the PR
-# marker from coderabbit.md and implies --require-clean-bots.
-# On a marked pull request, --require-clean-bots needs both assessments
-# or a submitted CodeRabbit review on this exact SHA.
+# other bots settled, this run posted no CodeRabbit re-request, CodeRabbit
+# owes its first review, and the pull request has at most 100 commits, and a retry line, "coderabbit retry: <time> in
+# <seconds>s, id <id>", when the notice names its wait. A --retry held past
+# the deadline by a later reset also prints that retry line. --coderabbit-fallback
+# requires the PR marker from coderabbit.md and implies --require-clean-bots.
+# --require-clean-bots exits 6 while CodeRabbit owes a fix review, and on a
+# marked pull request while it owes its first review and no assessments came.
 # With no --bot it waits on the checks alone.
 # A GitHub Actions workflow on the SHA that has not finished counts as a pending
 # check, and one that failed before creating any check run counts as a failed
@@ -43,38 +59,36 @@
 # --rerequest <bot> implies --bot <bot> and posts the bot's re-request comment
 # once, after a poll finds the pull request open on <head-sha> and the bot not
 # settled; a notice older than that post is then ignored.
-# A bot that labels its own findings (own_severity in BOTS) is re-requested only
-# when one of its comments or reviews on the pull request carries its own
-# Critical or Major label; otherwise --rerequest exits 2 before any poll, and a
-# --bot whose notice asks for a re-request exits 2 instead of posting. It checks
-# that such a label exists on the pull request, not that this push fixed that
-# finding; babysit decides that.
+# --rerequest coderabbit exits 2 before any poll unless CodeRabbit owes a fix
+# review, and posts only while it still does. It checks that such a finding is
+# open, not that this push fixed it; babysit decides that.
 # --retry <bot> implies --bot <bot> and asks again for a review that a rate limit
-# stopped, once, no sooner than --retry-in seconds after the start, with no
-# label check, since no review was spent.
+# stopped, once, no sooner than --retry-in seconds after the start; for
+# CodeRabbit it exits 2 before any poll unless a review is owed, and waits until
+# the retry time its notice names.
 #
 # | Exit | Meaning                                                              |
 # | ---- | -------------------------------------------------------------------- |
 # | 0    | settled, every check passed                                          |
 # | 1    | settled, one or more checks failed; prints each failed check's name  |
-# | 2    | usage error, gh or jq missing, or a re-request the bot's own finding |
-# |      | labels do not allow                                                  |
+# | 2    | usage error, gh or jq missing, or a --rerequest or --retry for a     |
+# |      | CodeRabbit review it does not owe                                    |
 # | 3    | head moved: it is no longer <head-sha>                               |
 # | 4    | deadline passed before settling; prints what is still pending, which |
 # |      | includes "no checks registered" for a SHA that has none              |
 # | 5    | forge error: 3 consecutive failed polls, a failed re-request         |
-# |      | comment, or a failed read of a bot's findings or of the pull         |
-# |      | request's review threads, including a finding with no thread; prints |
-# |      | the error text                                                       |
+# |      | comment, or a failed read of CodeRabbit's history before a post or   |
+# |      | in the final check, or of the pull request's review threads,         |
+# |      | including a finding with no thread; prints the error text            |
 # | 6    | a bot cannot review; prints "<bot> <reason>: <notice>", where the    |
 # |      | reason is rate-limited or out-of-credits only when every other bot   |
 # |      | is settled or itself unavailable, no check is pending, no required   |
 # |      | check is missing, and the grace window allows it, or silent (no      |
 # |      | status, check, review, or comment on the SHA after --silent-after    |
 # |      | seconds or at the deadline, with nothing else pending), or a prior   |
-# |      | CodeRabbit review rules out the first-review fallback, or the        |
-# |      | marked PR lacks review evidence for this head, or the fallback      |
-# |      | lacks its PR marker                                                  |
+# |      | CodeRabbit review rules out the first-review fallback, or CodeRabbit |
+# |      | owes a fix review, or the marked PR lacks review evidence for this   |
+# |      | head, or the fallback lacks its PR marker                            |
 # | 7    | pull request is no longer open (MERGED or CLOSED); prints its state  |
 # | 8    | the base branch moved since the start and the new base commits touch |
 # |      | files this pull request changes, after every check passed, or a      |
@@ -83,13 +97,13 @@
 # |      | open on <head-sha> (see the option above for what counts as open)    |
 #
 # stdout gets a status line on each poll whose status changed, then any
-# coderabbit fallback candidate line, then one verdict line. gh's stderr is
+# coderabbit fallback candidate and retry lines, then one verdict line. gh's stderr is
 # passed through, except from the review reads, which name a failure instead.
 # The first poll that finds the pull request open on <head-sha> appends
 # "<head-sha> <UTC time>" to full-send/watch.log under $XDG_STATE_HOME, or under
 # ~/.local/state when that is unset or not absolute, so a merge gate can tell
 # that this head was watched. A failed write warns on stderr and changes no exit.
-# Requires bash, gh, and jq.
+# Requires bash, gh, and jq, and Node 22.18 or later for coderabbit.ts.
 
 # shellcheck disable=SC2016 # jq and GraphQL programs use $ for their own variables.
 set -euo pipefail
@@ -116,6 +130,10 @@ finish() {
 # pass before a slow one exists, so with no required checks to wait for,
 # settling waits this long. WATCH_GRACE overrides it for tests.
 SETTLE_GRACE=${WATCH_GRACE:-120}
+# While a requested CodeRabbit review is pending and not running, its summary
+# comment can gain a rate-limit notice with no new check, so watch.sh reads the
+# history again this often. WATCH_REFRESH overrides it for tests.
+CR_REFRESH=${WATCH_REFRESH:-300}
 MAX_FAILED_POLLS=3
 
 # Mirrors the table in bots.md; change both together.
@@ -123,7 +141,10 @@ MAX_FAILED_POLLS=3
 # A bot settles on whichever of status, check_run, or review_on_sha it defines.
 # own_severity matches the bot's own Critical or Major label in a comment body,
 # in each CodeRabbit format: "</picture> Major**", "**🟠 Major**", and "_🟠 Major_".
-# A status's skipped pattern is a notice that asks for a re-request.
+# It is written for both jq and JavaScript, so coderabbit.ts reads the same one.
+# history marks the bot whose review history coderabbit.ts reads.
+# A status's skipped pattern is a notice that asks for a re-request, in a status
+# description or a check run title.
 # A skipped check run is a re-request notice, not a settle.
 # A check run whose title is a rate-limit or out-of-credits notice is that notice, not a settle.
 # CodeRabbit reports a check run on newer installs and a commit status on older ones.
@@ -132,7 +153,8 @@ BOTS='{
   "coderabbit": {
     "login": "coderabbitai",
     "rerequest": "@coderabbitai review",
-    "own_severity": "(</picture>|🔴|🟠)[[:space:]]*\\*{0,2}[[:space:]]*(Critical|Major)",
+    "own_severity": "(</picture>|🔴|🟠)\\s*\\*{0,2}\\s*(Critical|Major)",
+    "history": true,
     "check_run": "CodeRabbit",
     "status": {"context": "CodeRabbit", "settled": "Review completed", "skipped": "Review skipped"}
   },
@@ -145,14 +167,16 @@ BOTS='{
 }'
 
 QUERY='query($owner:String!,$repo:String!,$n:Int!,$sha:GitObjectID!){repository(owner:$owner,name:$repo){
- pullRequest(number:$n){state headRefOid body baseRefName baseRef{target{oid}}
+ pullRequest(number:$n){state createdAt headRefOid body baseRefName baseRef{target{oid}}
   files(first:100){pageInfo{hasNextPage} nodes{path}}
   reviews(last:30){nodes{author{login} commit{oid} submittedAt body}}
-  comments(last:30){nodes{author{login} updatedAt body}}}
- object(oid:$sha){... on Commit{committedDate statusCheckRollup{contexts(first:100){pageInfo{hasNextPage} nodes{__typename
-  ... on CheckRun{name status conclusion title completedAt}
-  ... on StatusContext{context state description createdAt}}}}
-  checkSuites(first:100){pageInfo{hasNextPage} nodes{status conclusion workflowRun{workflow{name}} checkRuns(first:1){totalCount}}}}}}}'
+  comments(last:30){nodes{author{login} updatedAt body}}
+  commits(last:100){totalCount nodes{commit{oid statusCheckRollup{contexts(first:100){nodes{...context}}}}}}}
+ object(oid:$sha){... on Commit{committedDate statusCheckRollup{contexts(first:100){pageInfo{hasNextPage} nodes{...context}}}
+  checkSuites(first:100){pageInfo{hasNextPage} nodes{status conclusion workflowRun{workflow{name}} checkRuns(first:1){totalCount}}}}}}}
+fragment context on StatusCheckRollupContext{__typename
+ ... on CheckRun{name status conclusion title completedAt checkSuite{app{slug}}}
+ ... on StatusContext{context state description createdAt creator{login}}}'
 
 # Prints the failure text of a response that counts as a failed poll, else nothing.
 ERRORS='
@@ -165,10 +189,13 @@ then "more than 100 check suites on the SHA; watch.sh reads only the first 100"
 else empty end'
 
 # Reduces one GraphQL response to a verdict. Inputs: $sha, $bots (ids in order),
-# $registry, $rerequested (bot id -> epoch seconds of this run's re-request),
-# $posting (ids this run posts a re-request for on its own: --rerequest and --retry),
-# $required (required check names, empty when none were found), and
-# $grace_over (whether SETTLE_GRACE has passed).
+# $registry, $rerequested (bot id -> epoch seconds of this run's re-request, or of
+# an unanswered one coderabbit.ts found), $posting (ids this run posts a re-request
+# for on its own: --rerequest and --retry), $required (required check names, empty
+# when none were found), $grace_over (whether SETTLE_GRACE has passed), and $cr
+# (coderabbit.ts's answer, or owed "unknown" before watch.sh has read it).
+# A history bot that owes no review settles, and its check run or status still
+# counts as a pending check while a review runs.
 REDUCE='
 def epoch: sub("\\.[0-9]+"; "") | fromdateiso8601;
 def fresh($since): $since == null or (. != null and epoch >= $since);
@@ -191,6 +218,11 @@ def notice($skipped):
 # Only the first line: a real notice opens with its phrase, and a summary below it may quote code.
 def body_notice: (split("\n")[0] // "") | notice(null);
 
+def bot_check($b):
+  $b.check_run != null and .name == $b.check_run and (.checkSuite.app.slug // "") == $b.login;
+def bot_status($b):
+  $b.status != null and .context == $b.status.context and (.creator.login // "" | sub("\\[bot\\]$"; "")) == $b.login;
+
 .data.repository as $repo
 | $repo.pullRequest as $pr
 | ($repo.object.committedDate // null) as $committed
@@ -204,8 +236,9 @@ def body_notice: (split("\n")[0] // "") | notice(null);
        then {kind: "failed", label: $label}
        else empty end)
   ] as $checks
-| def bot($b; $since; $posts):
-    ([$checks[] | select($b.status != null and .context == $b.status.context)] | last) as $status
+| def since_pr($b): $b.history != true or (. != null and $pr.createdAt != null and epoch >= ($pr.createdAt | epoch));
+  def bot($b; $since; $posts):
+    ([$checks[] | select(bot_status($b))] | last) as $status
     | [$pr.reviews.nodes // [] | .[] | select(author == $b.login and .commit.oid == $sha)] as $reviews
     | [$pr.comments.nodes // [] | .[]
        | select(author == $b.login and $committed != null and (.updatedAt | epoch) >= ($committed | epoch))] as $comments
@@ -215,32 +248,60 @@ def body_notice: (split("\n")[0] // "") | notice(null);
          | {kind: (.description // "" | notice($b.status.skipped)), text: .description}),
         ($reviews[], $comments[] | select($b.status == null and (.submittedAt // .updatedAt | fresh($since)))
          | {kind: (.body // "" | body_notice), text: .body}),
-        ($checks[] | select($since == null and $b.check_run != null and .name == $b.check_run
+        ($checks[] | select($since == null and bot_check($b)
            and .status == "COMPLETED" and .conclusion == "SKIPPED")
          | {kind: "rerequest", text: "\(.name) check run skipped"}),
-        ($checks[] | select($b.check_run != null and .name == $b.check_run and .status == "COMPLETED"
-           and (.title // "" | notice(null)) != null and (.completedAt | fresh($since)))
-         | {kind: (.title | notice(null)), text: .title})
+        ($checks[] | select(bot_check($b) and .status == "COMPLETED"
+           and (.title // "" | notice($b.status.skipped)) != null and (.completedAt | fresh($since)))
+         | {kind: (.title | notice($b.status.skipped)), text: .title}),
+        ($cr.limit | select($b.history == true and . != null and (.at | fresh($since)))
+         | {kind: "rate-limited", text: .text})
       | select(.kind != null) ] as $notices
+    # A history bot settles only on a report from after the pull request opened, as reviewed() counts them.
     | ( ($status != null and $status.state == "SUCCESS"
-         and ($status.description // "" | contains($b.status.settled)))
-        or ($b.check_run != null and any($checks[]; .name == $b.check_run and .status == "COMPLETED"
-           and .conclusion != "SKIPPED" and (.title // "" | notice(null)) == null))
+         and ($status.description // "" | contains($b.status.settled)) and ($status.createdAt | since_pr($b)))
+        or any($checks[]; bot_check($b) and .status == "COMPLETED"
+           and .conclusion != "SKIPPED" and (.title // "" | notice($b.status.skipped)) == null
+           and (.completedAt | since_pr($b)))
         or ($b.review_on_sha == true and any($reviews[]; .body // "" | body_notice == null))
       ) as $settled
+    | (any($checks[]; bot_check($b) and .status != "COMPLETED") or $status.state == "PENDING") as $progress
     | ($status != null or ($reviews | length) > 0 or ($comments | length) > 0
-       or ($b.check_run != null and any($checks[]; .name == $b.check_run))) as $seen
+       or any($checks[]; bot_check($b))
+       or ($b.history == true and $cr.limit != null and ($cr.limit.at | fresh($since)))) as $seen
     | ([$notices[] | select(.kind == "out-of-credits")] | first) as $credits
     | ([$notices[] | select(.kind == "rate-limited")] | first) as $limited
     | ([$notices[] | select(.kind == "rerequest")] | first) as $rerequest
     # A rate limit this run will re-request on its own waits for that post instead of ending the run.
-    | if $credits then {state: "out-of-credits", notice: $credits.text}
+    | if $b.history == true and $cr.owed == "none" then {state: "settled"}
+      elif $credits then {state: "out-of-credits", notice: $credits.text}
       elif $settled then {state: "settled"}
       elif $limited and $posts and $since == null then {state: "rerequest", notice: $limited.text}
       elif $limited then {state: "rate-limited", notice: $limited.text}
       elif $rerequest then {state: "rerequest", notice: $rerequest.text}
       else {state: "pending"} end
-    | . + {seen: $seen};
+    | . + {seen: $seen, progress: $progress};
+  # Each commit of the last 100 and the SHA on which the check run or status of a
+  # history bot reported a completed review, as {commit, at}, so a review with no
+  # review object still counts after a later push. Only a report at or after the
+  # creation of the pull request counts, since a shared commit can carry a review
+  # of another pull request, and with no creation time none counts.
+  def reviewed($b):
+    [ ($pr.commits.nodes // [] | .[].commit | {oid, contexts: (.statusCheckRollup.contexts.nodes // [])}),
+      {oid: $sha, contexts: $checks} ]
+    | map(.oid as $commit
+      | [ (.contexts[] | select(bot_check($b) and .status == "COMPLETED"
+            and .conclusion == "SUCCESS" and (.title // "" | notice($b.status.skipped)) == null) | .completedAt),
+          (.contexts[] | select(bot_status($b) and .state == "SUCCESS"
+            and (.description // "" | contains($b.status.settled))) | .createdAt) ]
+      | map(select(. != null and since_pr($b)))
+      | select(length > 0) | {commit: $commit, at: max_by(epoch)});
+  # Each time the check run or status of a history bot reported a rate limit on the SHA, as {at}.
+  def limited($b):
+    [ ($checks[] | select(bot_check($b) and .status == "COMPLETED"
+        and (.title // "" | notice($b.status.skipped)) == "rate-limited") | .completedAt),
+      ($checks[] | select(bot_status($b) and (.description // "" | notice($b.status.skipped)) == "rate-limited") | .createdAt) ]
+    | map(select(. != null) | {at: .});
   [$bots[] as $id | {id: $id} + bot($registry[$id]; $rerequested[$id] // null; $id | IN($posting[]))] as $botstates
 | [$required[] | . as $name | select(any($checks[]; .label == $name) | not)] as $missing
 | ($grace_over or ($required | length) > 0) as $may_settle
@@ -248,7 +309,7 @@ def body_notice: (split("\n")[0] // "") | notice(null);
     pr: (if $pr.state != "OPEN" then "closed" elif $pr.headRefOid != $sha then "moved" else "open" end),
     state: $pr.state,
     head: $pr.headRefOid,
-    require_head_review: ($pr.body | contains("<!-- coderabbit:require-head-review -->")),
+    require_head_review: ($pr.body // "" | contains("<!-- coderabbit:require-head-review -->")),
     checks: {
       passed: ($checks | map(select(.kind == "passed")) | length),
       failed: ($checks | map(select(.kind == "failed")) | length),
@@ -261,8 +322,12 @@ def body_notice: (split("\n")[0] // "") | notice(null);
     base: ($pr.baseRef.target.oid // null),
     files: [$pr.files.nodes // [] | .[].path],
     files_truncated: ($pr.files.pageInfo.hasNextPage == true),
+    commits_truncated: (($pr.commits.totalCount // 0) > 100),
     bots: ($botstates | map({(.id): .state}) | add // {}),
+    reviewed: ($registry | with_entries(select(.value.history == true) | .value = reviewed(.value))),
+    limited: ($registry | with_entries(select(.value.history == true) | .value = limited(.value))),
     seen: ($botstates | map({(.id): .seen}) | add // {}),
+    progress: ($botstates | map({(.id): .progress}) | add // {}),
     notices: ($botstates | map(select(.notice != null) | {(.id): .notice}) | add // {})
   }
 | .outcome = (
@@ -292,11 +357,11 @@ STILL_PENDING='[
 usage() {
   echo "usage: watch.sh <pr-number> <head-sha> --repo <owner/name> [--bot coderabbit|greptile]... [--rerequest coderabbit|greptile]... [--retry coderabbit|greptile]... [--retry-in <seconds>] [--silent-after <seconds>] [--deadline <seconds>] [--interval <seconds>] [--no-grace] [--require-clean-bots] [--coderabbit-fallback <fable> <astra>]" >&2
   echo "  --rerequest <bot> implies --bot <bot> and posts its re-request comment once, after a poll finds the pull request open on <head-sha> and the bot not settled" >&2
-  echo "  a bot that labels its own findings is re-requested only when it labeled one Critical or Major on the pull request; otherwise it exits 2" >&2
-  echo "  --retry <bot> implies --bot <bot> and asks again, once, for a rate-limited review no sooner than --retry-in seconds after the start" >&2
+  echo "  --rerequest coderabbit exits 2 unless a Critical or Major it labeled has no later clean review" >&2
+  echo "  --retry <bot> implies --bot <bot> and asks again, once, for a rate-limited review no sooner than --retry-in seconds after the start; for coderabbit it exits 2 unless a review is owed, and waits for its notice's retry time" >&2
   echo "  --no-grace skips the late-check settle grace window for a SHA already watched" >&2
   echo "  --coderabbit-fallback <fable> <astra> needs the PR marker in coderabbit.md and both model:high:sha:low:merge assessments. It implies --require-clean-bots" >&2
-  echo "  --require-clean-bots exits 9 if an own_severity bot has a Critical or Major finding still open on <head-sha>: posted on it, or on it with an unresolved review thread" >&2
+  echo "  --require-clean-bots exits 9 if CodeRabbit has a Critical or Major finding still open on <head-sha>: posted on it, or on it with an unresolved review thread, and 6 while it owes a review" >&2
   finish usage "$1"
 }
 
@@ -349,8 +414,10 @@ done
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage "head-sha must be a full 40-hex SHA"
 if [ "${#fallback[@]}" -gt 0 ]; then
   [ "$bots" = '[]' ] || usage "--coderabbit-fallback cannot accompany --bot, --retry or --rerequest"
-  [ "${#fallback[@]}" = 2 ] && [ "${fallback[0]}" = "fable:high:$sha:low:merge" ] &&
-    [ "${fallback[1]}" = "astra:high:$sha:low:merge" ] || usage "need low-risk merge recommendations from Fable and Astra on $sha"
+  if [ "${#fallback[@]}" != 2 ] || [ "${fallback[0]}" != "fable:high:$sha:low:merge" ] ||
+    [ "${fallback[1]}" != "astra:high:$sha:low:merge" ]; then
+    usage "need low-risk merge recommendations from Fable and Astra on $sha"
+  fi
 fi
 [[ $repo =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] || usage "--repo <owner/name> is required"
 [[ $deadline =~ ^[0-9]+$ ]] || usage "--deadline must be whole seconds"
@@ -358,9 +425,11 @@ fi
 [[ $retry_in =~ ^[0-9]+$ ]] || usage "--retry-in must be whole seconds"
 [[ $silent_after =~ ^[0-9]+$ ]] || usage "--silent-after must be whole seconds"
 [[ $SETTLE_GRACE =~ ^[0-9]+$ ]] || usage "WATCH_GRACE must be whole seconds"
+[[ $CR_REFRESH =~ ^[0-9]+$ ]] || usage "WATCH_REFRESH must be whole seconds"
 
-errfile=$(mktemp)
-trap 'rm -f "$errfile"' EXIT
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+errfile=$work/err
 
 # GraphQL for the review threads of the pull request: whether each is resolved,
 # and the databaseId of its first comment, which is the REST comment id of the
@@ -374,126 +443,126 @@ THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor:
   } }
 }'
 
-# Checks every own_severity bot (such as CodeRabbit) for a Critical or Major
-# finding still open on <head-sha> across reviews, inline comments, and overflow
-# issue comments. Exits 9 (bot-findings) on the first match. A review body
-# matches by commit_id, which GitHub does not move. An inline comment matches
-# when the bot posted it on <head-sha> (original_commit_id), resolved or not, or
-# when its commit_id is <head-sha> and its review thread is unresolved, since
-# GitHub moves commit_id to the current head while the line still exists. Only a
-# top-level comment (no in_reply_to_id) is a finding, and a finding with no
-# thread in GraphQL's answer is a forge error, not a pass.
-check_clean_bots() {
-  local bot login pattern path out rc sha7=${sha:0:7} ids review
-  for bot in $(jq -r 'to_entries[] | select(.value.own_severity != null) | .key' <<<"$BOTS" | tr -d '\r'); do
-    login=$(jq -r --arg b "$bot" '.[$b].login' <<<"$BOTS")
-    pattern=$(jq -r --arg b "$bot" '.[$b].own_severity' <<<"$BOTS")
-    for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments"; do
-      rc=0
-      out=$(gh api --paginate "repos/$repo/$path" 2>"$errfile") || rc=$?
-      [ "$rc" = 0 ] || finish forge "reading $bot findings failed: $(tr '\n' ' ' <"$errfile")"
-      case $path in
-        pulls/*/reviews)
-          if [ "$bot" = coderabbit ]; then
-            review=$(coderabbit_review <<<"$out") ||
-              finish forge "cannot verify CodeRabbit review history"
-          fi
-          if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
-            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
-            and .commit_id == $s
-            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
-            finish bot-findings "$bot reported Critical or Major findings on $sha7"
-          fi
-          ;;
-        pulls/*/comments)
-          if jq -se --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | any(.[];
-            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
-            and .original_commit_id == $s
-            and .in_reply_to_id == null
-            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
-            finish bot-findings "$bot reported Critical or Major findings on $sha7"
-          fi
-          ids=$(jq -sc --arg l "$login" --arg s "$sha" --arg p "$pattern" 'add // [] | [.[]
-            | select((.user.login // "" | sub("\\[bot\\]$"; "")) == $l
-              and .commit_id == $s
-              and .in_reply_to_id == null
-              and (.body // "" | test($p)))
-            | .id]' <<<"$out" | tr -d '\r')
-          if [ "$ids" != '[]' ]; then
-            rc=0
-            out=$(gh api graphql --paginate -f query="$THREADS_QUERY" -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$pr" 2>"$errfile") || rc=$?
-            [ "$rc" = 0 ] || finish forge "reading $bot review threads failed: $(tr '\n' ' ' <"$errfile")"
-            rc=0
-            jq -se --argjson ids "$ids" 'if length > 0 and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array")
-              then [.[].data.repository.pullRequest.reviewThreads.nodes[]] as $t
-                | if all($ids[]; . as $id | any($t[]; .comments.nodes[0].databaseId == $id))
-                  then any($t[]; (.isResolved | not) and ((.comments.nodes[0].databaseId) as $d | $ids | index($d) != null))
-                  else error("no thread for a finding") end
-              else error("no threads") end' \
-              <<<"$out" >/dev/null 2>"$errfile" || rc=$?
-            case $rc in
-              0) finish bot-findings "$bot reported Critical or Major findings on $sha7" ;;
-              1) ;;
-              *) finish forge "reading $bot review threads failed: the answer has no threads, or none for a finding" ;;
-            esac
-          fi
-          ;;
-        issues/*/comments)
-          if jq -se --arg l "$login" --arg s "$sha" --arg s7 "$sha7" --arg p "$pattern" 'add // [] | any(.[];
-            (.user.login // "" | sub("\\[bot\\]$"; "")) == $l
-            and ((.body // "" | contains("coderabbit-collapsed-overflow:v1:" + $s))
-              or (.body // "" | contains("for `" + $s7 + "`")))
-            and (.body // "" | test($p)))' <<<"$out" >/dev/null; then
-            finish bot-findings "$bot reported Critical or Major findings on $sha7"
-          fi
-          ;;
-      esac
-    done
-  done
-  case "$(v .require_head_review):${#fallback[@]}:$review" in
-    false:0:* | true:0:head | true:2:none) ;;
-    false:*) finish unavailable "record the CodeRabbit review requirement before using the fallback" ;;
-    true:0:*) finish unavailable "CodeRabbit review required on $sha" ;;
-    *) finish unavailable "CodeRabbit already reviewed this pull request" ;;
-  esac
-}
-
-# Succeeds when one of the bot's review comments or reviews on the pull request
-# carries its own Critical or Major label (own_severity), or when the bot has no
-# own_severity. babysit's triage may grade a finding higher than the bot did, but
-# only the bot's label spends a re-review (bots.md, Which pass waits on which bot).
-labeled() {
-  local login pattern path out rc
-  pattern=$(jq -r --arg b "$1" '.[$b].own_severity // empty' <<<"$BOTS")
-  [ -n "$pattern" ] || return 0
-  login=$(jq -r --arg b "$1" '.[$b].login' <<<"$BOTS")
-  for path in "pulls/$pr/comments" "pulls/$pr/reviews"; do
-    rc=0
-    out=$(gh api --paginate "repos/$repo/$path" 2>"$errfile") || rc=$?
-    [ "$rc" = 0 ] || finish forge "reading $1 findings failed: $(tr '\n' ' ' <"$errfile")"
-    jq -se --arg l "$login" --arg p "$pattern" 'add // [] | any(.[];
-      (.user.login // "" | sub("\\[bot\\]$"; "")) == $l and (.body // "" | test($p)))' \
-      <<<"$out" >/dev/null && return 0
-  done
-  return 1
-}
-
-# A Windows jq writes CRLF, and $(...) drops only the last CR, so each jq call
-# that can print several lines drops them with tr.
-for bot in $(jq -r '.[]' <<<"$forced" | tr -d '\r'); do
-  labeled "$bot" ||
-    finish usage "--rerequest $bot: no $bot finding on pull request $pr carries its own Critical or Major label"
-done
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+CR_UNKNOWN='{"owed":"unknown","limit":null}'
+cr=$CR_UNKNOWN cr_read='' cr_error='' verdict='' rerequested='{}'
 
 member() { jq -e --arg b "$1" 'any(.[]; . == $b)' <<<"$2" >/dev/null; }
 
-coderabbit_review() {
-  jq -sr --arg l "$(jq -r .coderabbit.login <<<"$BOTS")" --arg sha "$sha" '
-    add | map(select((.user.login // "" | sub("\\[bot\\]$"; "")) == $l))
-    | if length == 0 then "none"
-      elif any(.[]; .commit_id == $sha and (.state | IN("COMMENTED", "APPROVED", "CHANGES_REQUESTED"))) then "head"
-      else "prior" end'
+# Reads CodeRabbit's reviews, review comments, issue comments, and commits, every
+# page, and sets $cr to coderabbit.ts's answer for <head-sha>, with the completed
+# reviews the last poll saw in CodeRabbit's checks on <head-sha> and the pull
+# request's last 100 commits, and the rate limits it saw in its checks on
+# <head-sha>. Returns 1 with $cr_error set when a read or the decision fails, and
+# leaves $cr as it was. An unanswered `@coderabbitai review` counts as this run's
+# re-request, so no restart posts a second one. Only a read after a poll adopts a
+# request, since a rate limit in a check answers one and only a poll reads checks.
+coderabbit_history() {
+  local path rc out at checks limits
+  for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments" "pulls/$pr/commits"; do
+    rc=0
+    gh api --paginate "repos/$repo/$path" >"$work/${path//\//-}" 2>"$errfile" || rc=$?
+    if [ "$rc" != 0 ]; then
+      cr_error="reading coderabbit findings failed: $(tr '\n' ' ' <"$errfile")"
+      return 1
+    fi
+  done
+  checks='[]' limits='[]'
+  if [ -n "$verdict" ]; then
+    checks=$(v -c '.reviewed.coderabbit // []' | tr -d '\r')
+    limits=$(v -c '.limited.coderabbit // []' | tr -d '\r')
+  fi
+  rc=0
+  out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
+    jq -n --arg head "$sha" --argjson checks "$checks" --argjson limits "$limits" --argjson registry "$BOTS" \
+      --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
+      --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
+      '{head: $head, login: $registry.coderabbit.login, pattern: $registry.coderabbit.own_severity,
+        reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add),
+        commits: ($commits | add), checks: $checks, limitChecks: $limits}' |
+      node "$here/coderabbit.ts"; } 2>"$errfile") || rc=$?
+  if [ "$rc" != 0 ] || ! jq -e '.owed | IN("first", "fix", "none")' <<<"$out" >/dev/null 2>&1; then
+    cr_error="cannot verify CodeRabbit review history: $(tr '\n' ' ' <"$errfile")"
+    return 1
+  fi
+  cr=$(jq -c . <<<"$out" | tr -d '\r')
+  cr_read=1
+  at=$(jq -r '.requestedAt // empty' <<<"$cr" | tr -d '\r')
+  if [ -n "$at" ] && [ -n "$verdict" ] && [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
+    rerequested=$(jq -c --argjson t "$(jq -rn --arg at "$at" '$at | fromdateiso8601')" '.coderabbit = $t' <<<"$rerequested")
+  fi
 }
+
+cr_get() { jq -r "$@" <<<"$cr" | tr -d '\r'; }
+
+# Checks CodeRabbit for a Critical or Major finding still open on <head-sha>
+# across reviews, inline comments, and overflow issue comments, as coderabbit.ts
+# sorts them, and exits 9 (bot-findings) on the first. A review body matches by
+# commit_id, which GitHub does not move. An inline comment matches when the bot
+# posted it on <head-sha> (original_commit_id), resolved or not, or when its
+# commit_id is <head-sha> and its review thread is unresolved, since GitHub moves
+# commit_id to the current head while the line still exists. Only a top-level
+# comment (no in_reply_to_id) is a finding, and a finding with no thread in
+# GraphQL's answer is a forge error, not a pass. Then it applies the review that
+# CodeRabbit still owes, the marker, and the fallback pair.
+check_clean_bots() {
+  local out rc sha7=${sha:0:7} ids owed marker
+  coderabbit_history || finish forge "$cr_error"
+  if [ "$(cr_get '.head.reviews or .head.overflow or .head.posted')" = true ]; then
+    finish bot-findings "coderabbit reported Critical or Major findings on $sha7"
+  fi
+  ids=$(cr_get -c '.head.moved')
+  if [ "$ids" != '[]' ]; then
+    rc=0
+    out=$(gh api graphql --paginate -f query="$THREADS_QUERY" -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$pr" 2>"$errfile") || rc=$?
+    [ "$rc" = 0 ] || finish forge "reading coderabbit review threads failed: $(tr '\n' ' ' <"$errfile")"
+    rc=0
+    jq -se --argjson ids "$ids" 'if length > 0 and all(.[]; (.data.repository.pullRequest.reviewThreads.nodes | type) == "array")
+      then [.[].data.repository.pullRequest.reviewThreads.nodes[]] as $t
+        | if all($ids[]; . as $id | any($t[]; .comments.nodes[0].databaseId == $id))
+          then any($t[]; (.isResolved | not) and ((.comments.nodes[0].databaseId) as $d | $ids | index($d) != null))
+          else error("no thread for a finding") end
+      else error("no threads") end' \
+      <<<"$out" >/dev/null 2>"$errfile" || rc=$?
+    case $rc in
+      0) finish bot-findings "coderabbit reported Critical or Major findings on $sha7" ;;
+      1) ;;
+      *) finish forge "reading coderabbit review threads failed: the answer has no threads, or none for a finding" ;;
+    esac
+  fi
+  owed=$(cr_get .owed)
+  marker=$(v .require_head_review)
+  if [ "${#fallback[@]}" -gt 0 ]; then
+    [ "$marker" = true ] || finish unavailable "record the CodeRabbit review requirement before using the fallback"
+    [ "$owed" = first ] || finish unavailable "CodeRabbit already reviewed this pull request"
+  elif [ "$owed" = fix ]; then
+    finish unavailable "CodeRabbit review required on $sha: its Critical or Major on $(cr_get '.obligation.commit[0:7]') has no clean CodeRabbit review of a later commit"
+  elif [ "$owed" = first ] && [ "$marker" = true ]; then
+    finish unavailable "CodeRabbit review required on $sha"
+  fi
+}
+
+# Succeeds when watch.sh may ask the bot for a review: always for a bot without
+# own_severity, and for CodeRabbit only while coderabbit.ts says it owes one of
+# the kinds in $2, since only its first review or its own Critical or Major label
+# spends one (bots.md, Which pass waits on which bot). A failed read ends the run.
+owes() {
+  [ "$(jq -r --arg b "$1" '.[$b].history // false' <<<"$BOTS")" = true ] || return 0
+  coderabbit_history || finish forge "$cr_error"
+  [ "$(cr_get --argjson kinds "$2" '.owed | IN($kinds[])')" = true ]
+}
+
+# --rerequest asks for the review of a fix, and --retry for any review still owed.
+# A Windows jq writes CRLF, and $(...) drops only the last CR, so each jq call
+# that can print several lines drops them with tr.
+for bot in $(jq -r '.[]' <<<"$forced" | tr -d '\r'); do
+  owes "$bot" '["fix"]' ||
+    finish usage "--rerequest $bot: no $bot finding on pull request $pr carries its own Critical or Major label without a later clean review"
+done
+for bot in $(jq -r '.[]' <<<"$retry" | tr -d '\r'); do
+  owes "$bot" '["first", "fix"]' ||
+    finish usage "--retry $bot: $bot reviewed pull request $pr, and no finding carries its own Critical or Major label without a later clean review"
+done
 
 # Prints the base branch's required check names as a JSON array, from its
 # rulesets and its branch protection. A read that fails, such as protection
@@ -512,7 +581,8 @@ required_checks() {
 
 # Sets $verdict on success; sets $error and returns 1 on a failed poll.
 poll() {
-  local out rc=0 grace_over=false reduced
+  local out rc=0
+  grace_over=false
   [ $((SECONDS - start)) -lt "$SETTLE_GRACE" ] || grace_over=true
   out=$(gh api graphql -f query="$QUERY" -f owner="${repo%%/*}" -f repo="${repo#*/}" -F n="$pr" -f sha="$sha" 2>"$errfile") || rc=$?
   if [ "$rc" != 0 ]; then
@@ -528,28 +598,64 @@ poll() {
   if [ -z "$required" ]; then
     if [ -n "$base_ref" ]; then required=$(required_checks "$base_ref"); else required='[]'; fi
   fi
+  response=$out
+  reduce
+}
+
+# Reduces the last poll's response again, as after coderabbit.ts answers anew.
+reduce() {
+  local reduced
   reduced=$(jq -c --arg sha "$sha" --argjson bots "$bots" --argjson registry "$BOTS" \
     --argjson rerequested "$rerequested" --argjson posting "$(jq -cn --argjson a "$forced" --argjson b "$retry" '$a + $b')" \
-    --argjson required "$required" --argjson grace_over "$grace_over" "$REDUCE" <<<"$out" 2>&1) ||
+    --argjson required "$required" --argjson grace_over "$grace_over" --argjson cr "$cr" "$REDUCE" <<<"$response" 2>&1) ||
     { error="unreadable response: $reduced"; return 1; }
   verdict=$reduced
+}
+
+# Prints the bots of the verdict that ask for a re-request now.
+wanted() {
+  v -c --argjson forced "$forced" '.progress as $running | [.bots | to_entries[]
+    | select(.key != "coderabbit" or ($running.coderabbit | not))
+    | select(.value == "rerequest" or (.value == "pending" and (.key | IN($forced[])))) | .key]'
 }
 
 v() { jq -r "$@" <<<"$verdict"; }
 
 # Posts the re-request comment of each bot in the JSON array $1 that this run
 # has not re-requested yet. A failed post ends the run, because a post that may
-# have landed must not be retried. A --bot whose notice asks for a re-request
-# gets the same label check as --rerequest. A --retry bot gets none, since a
-# rate limit means no review was spent, and posts only after --retry-in.
+# have landed must not be retried. A --retry bot posts only after --retry-in,
+# and CodeRabbit only after its notice's retry time. Right before CodeRabbit's
+# post, coderabbit.ts reads its history again: a review that is no longer owed
+# (for --rerequest, a fix review), an unanswered request, a rate-limit notice
+# for this head, or a later retry time posts nothing, and the next poll acts on
+# it. Then the pull request is read again, since the comment names no commit:
+# a moved head or a closed pull request ends the run before the post.
+waiting_retry() { cr_get -e '.limit.retryAt // "" | . != "" and (fromdateiso8601 > now)' >/dev/null; }
+
 rerequest() {
-  local bot comment rc
+  local bot comment rc now
   for bot in $(jq -r '.[]' <<<"$1" | tr -d '\r'); do
     [ "$(jq --arg b "$bot" 'has($b)' <<<"$rerequested")" = false ] || continue
     if member "$bot" "$retry"; then
       [ $((SECONDS - start)) -ge "$retry_in" ] || continue
-    elif ! member "$bot" "$forced" && ! labeled "$bot"; then
-      finish usage "--bot $bot: its notice asks for a re-request, but no $bot finding on pull request $pr carries its own Critical or Major label"
+    fi
+    if [ "$(jq -r --arg b "$bot" '.[$b].history // false' <<<"$BOTS")" = true ]; then
+      waiting_retry && continue
+      coderabbit_history || finish forge "$cr_error"
+      reduce || finish forge "$error"
+      [ "$(jq --arg b "$bot" 'has($b)' <<<"$rerequested")" = false ] || continue
+      member "$bot" "$(wanted)" || continue
+      if member "$bot" "$forced" && ! member "$bot" "$retry"; then [ "$(cr_get .owed)" = fix ] || continue; fi
+      waiting_retry && continue
+      rc=0
+      now=$(gh pr view "$pr" --repo "$repo" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"' 2>"$errfile") || rc=$?
+      [ "$rc" = 0 ] || finish forge "reading the pull request before the re-request failed: $(tr '\n' ' ' <"$errfile")"
+      now=${now%$'\r'}
+      case $now in
+        "OPEN $sha") ;;
+        OPEN\ *) finish moved "head is ${now#OPEN }, not $sha" ;;
+        *) finish closed "pull request is ${now%% *}, not OPEN" ;;
+      esac
     fi
     rerequested=$(jq -c --arg b "$bot" --argjson t "$(date +%s)" '.[$b] = $t' <<<"$rerequested")
     comment=$(jq -r --arg b "$bot" '.[$b].rerequest' <<<"$BOTS")
@@ -665,9 +771,10 @@ unavailable_bots() {
 
 # Prints the bots that never showed a status, check, review, or comment on the
 # SHA, when nothing else is still pending. A rate-limited or out-of-credits bot
-# is not still pending.
+# is not still pending, and a settled bot, such as a CodeRabbit that owes no
+# review, is not silent.
 silent_bots() {
-  v '[.seen | to_entries[] | select(.value == false) | .key] as $silent
+  v '. as $v | [.seen | to_entries[] | select(.value == false and $v.bots[.key] != "settled") | .key] as $silent
     | if ($silent | length) > 0 and .checks.pending == 0 and (.missing_required | length) == 0
          and all(.bots | to_entries[]; .value == "settled" or .value == "rate-limited" or .value == "out-of-credits" or (.key | IN($silent[])))
       then $silent | join(", ") else "" end'
@@ -681,8 +788,63 @@ silent_verdict() {
   if [ -n "$extra" ]; then echo "$extra; $text"; else echo "$text"; fi
 }
 
-start=$SECONDS failures=0 shown='' verdict='' error='' rerequested='{}' required='' first_base='' recorded=''
-base_ref='' pr_ci='' no_checks='' outcome=''
+# Reads CodeRabbit's history when the poll first shows it unsettled, again when
+# its notice changes, and every CR_REFRESH seconds while it is pending with no
+# review running, so its owed review and rate-limit notice are current before
+# watch.sh settles, finishes, or names a fallback candidate. A failed read here
+# leaves the history as it was, which names no candidate and settles nothing.
+refresh_coderabbit() {
+  local key state
+  member coderabbit "$bots" || return 0
+  state=$(v .bots.coderabbit)
+  [ "$state" != settled ] || return 0
+  key="$state|$(v '.notices.coderabbit // ""')"
+  if [ -n "$cr_read" ]; then
+    if [ "$state" = pending ]; then
+      [ "$(v .progress.coderabbit)" = false ] && [ $((SECONDS - cr_at)) -ge "$CR_REFRESH" ] || return 0
+    else
+      [ "$key" != "$cr_key" ] || return 0
+    fi
+  fi
+  cr_key=$key cr_at=$SECONDS
+  if coderabbit_history; then reduce || true; else echo "$cr_error" >&2; fi
+}
+
+# Prints the fallback candidate line for a first automatic review that a rate
+# limit stopped, and the retry line when CodeRabbit's notice names its wait. A
+# review CodeRabbit does not owe settles instead, so it never reaches here. It
+# reads the history again first, since a review can land without changing the
+# notice that refresh_coderabbit keys on. A failed read prints neither line,
+# and a read that settles CodeRabbit returns 1, so the caller polls again. A
+# pull request with over 100 commits names no candidate, since the poll reads
+# CodeRabbit's checks on the last 100 only.
+coderabbit_lines() {
+  [ "$(v .bots.coderabbit)" = rate-limited ] || return 0
+  if ! coderabbit_history; then
+    echo "$cr_error" >&2
+    return 0
+  fi
+  reduce || finish forge "$error"
+  [ "$(v .bots.coderabbit)" = rate-limited ] || return 1
+  if [ "$(cr_get .owed)" = first ] && [ "$(v .commits_truncated)" = false ] &&
+    v -e 'all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
+    ! member coderabbit "$forced" && ! member coderabbit "$retry" &&
+    [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ]; then
+    echo "coderabbit fallback candidate: $sha"
+  fi
+  coderabbit_retry
+}
+
+coderabbit_retry() {
+  local since
+  since=$(jq -r '.coderabbit // "null"' <<<"$rerequested")
+  cr_get --argjson since "$since" --argjson now "$(date +%s)" --arg prefix "coderabbit-retry:$repo#$pr:${sha:0:7}" \
+    'select(.limit.retryAt != null and .limit.at != null and ($since == null or (.limit.at | fromdateiso8601) >= $since))
+     | "coderabbit retry: \(.limit.retryAt) in \([(.limit.retryAt | fromdateiso8601) - $now, 0] | max)s, id \($prefix):\(.limit.at | fromdateiso8601)"'
+}
+
+start=$SECONDS failures=0 shown='' error='' required='' first_base='' recorded=''
+base_ref='' pr_ci='' no_checks='' outcome='' response='' grace_over=false cr_key='' cr_at=0
 while :; do
   if poll; then
     failures=0
@@ -691,6 +853,7 @@ while :; do
       record_watch
       recorded=1
     fi
+    refresh_coderabbit
     line=$(v "$STATUS_LINE")
     [ "$line" = "$shown" ] || { echo "$line"; shown=$line; }
     outcome=$(v .outcome)
@@ -705,14 +868,7 @@ while :; do
       moved) finish moved "head is $(v .head), not $sha" ;;
       closed) finish closed "pull request is $(v .state), not OPEN" ;;
       unavailable)
-        if v -e '.bots.coderabbit == "rate-limited" and all(.bots | del(.coderabbit)[]; . == "settled")' >/dev/null &&
-          ! member coderabbit "$forced" && ! member coderabbit "$retry" &&
-          [ "$(jq 'has("coderabbit")' <<<"$rerequested")" = false ] &&
-          reviews=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" 2>"$errfile") &&
-          [ "$(coderabbit_review <<<"$reviews")" = none ]; then
-          echo "coderabbit fallback candidate: $sha"
-        fi
-        finish unavailable "$(unavailable_bots)"
+        if coderabbit_lines; then finish unavailable "$(unavailable_bots)"; fi
         ;;
       failed)
         base_moved || true
@@ -728,20 +884,28 @@ while :; do
           finish passed "$(v '"\(.checks.passed) checks passed"')"
         fi
         ;;
-      waiting) rerequest "$(v --argjson forced "$forced" '[.bots | to_entries[]
-        | select(.value == "rerequest" or (.value != "settled" and (.key | IN($forced[])))) | .key]')" ;;
+      waiting) rerequest "$(wanted)" ;;
     esac
   else
     failed_poll
   fi
   [ "$failures" -lt "$MAX_FAILED_POLLS" ] || finish forge "${error//$'\n'/ }"
-  if [ -n "$verdict" ] && [ $((SECONDS - start)) -ge "$silent_after" ] && [ -n "$(silent_bots)" ]; then
+  if [ -n "$verdict" ] && [ $((SECONDS - start)) -ge "$silent_after" ] && [ -n "$(silent_bots)" ] && coderabbit_lines; then
     finish unavailable "$(silent_verdict "$silent_after")"
   fi
   if [ $((SECONDS - start)) -ge "$deadline" ]; then
-    [ -z "$verdict" ] || [ -z "$(silent_bots)" ] ||
+    if [ -n "$verdict" ] && [ -n "$(silent_bots)" ] && coderabbit_lines; then
       finish unavailable "$(silent_verdict "$deadline")"
-    if [ -n "$verdict" ]; then finish deadline "still pending: $(v --argjson grace "$SETTLE_GRACE" "$STILL_PENDING")"; fi
+    fi
+    if [ -n "$verdict" ]; then
+      # CodeRabbit can edit its summary to a later reset with no new notice text,
+      # so the retry line reads the history again, and a failed read prints none.
+      if member coderabbit "$retry" && coderabbit_history && reduce &&
+        member coderabbit "$(wanted)" && waiting_retry; then
+        coderabbit_retry
+      fi
+      finish deadline "still pending: $(v --argjson grace "$SETTLE_GRACE" "$STILL_PENDING")"
+    fi
     finish deadline "no poll succeeded"
   fi
   sleep "$interval"
