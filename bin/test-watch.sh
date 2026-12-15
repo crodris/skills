@@ -6,8 +6,9 @@
 # `gh api --paginate` of a pull request's review comments, reviews, issue
 # comments, or commits prints pr-comments.json, pr-reviews.json,
 # pr-issue-comments.json, or pr-commits.json, else an empty list, or N.<that
-# name> after the Nth poll when it exists, and pr-comments.err makes it fail
-# with that stderr text.
+# name> after the Nth poll when it exists, or readK.<that name> on the Kth read
+# of that list, which wins over both, and pr-comments.err makes it fail with
+# that stderr text.
 # `gh api` of the base's rulesets prints rules.json, else an empty list; of its
 # branch protection prints protection.json, else fails with HTTP 404; and of a
 # compare prints compare.json, else no files.
@@ -49,7 +50,9 @@ if [ "$1 $2" = "api --paginate" ]; then
   if [ -e "$FIXTURES/pr-comments.err" ]; then cat "$FIXTURES/pr-comments.err" >&2; exit 1; fi
   case $3 in */issues/*/comments) f=pr-issue-comments.json ;; */comments) f=pr-comments.json ;; */reviews) f=pr-reviews.json ;; */commits) f=pr-commits.json ;; *) f=none ;; esac
   n=$(cat "$FIXTURES/polls" 2>/dev/null || echo 0)
-  if [ -e "$FIXTURES/$n.$f" ]; then f=$n.$f; fi
+  r=$(( $(cat "$FIXTURES/reads.$f" 2>/dev/null || echo 0) + 1 ))
+  echo "$r" > "$FIXTURES/reads.$f"
+  if [ -e "$FIXTURES/read$r.$f" ]; then f=read$r.$f; elif [ -e "$FIXTURES/$n.$f" ]; then f=$n.$f; fi
   if [ -e "$FIXTURES/$f" ]; then cat "$FIXTURES/$f"; else echo '[]'; fi
   exit 0
 fi
@@ -1772,20 +1775,21 @@ expect_exit "a request after the rate-limited check run is waited on" 0
 expect_count "a request after the rate-limited check run is never posted twice" gh.log "pr comment" 0
 
 # The deadline retry line reads the summary again, since CodeRabbit edits it to a later reset.
+# The start and the first poll read the history before the deadline read, which is the third.
 case_dir
 cr_inline "$OLD" 2020-01-01T00:01:00Z "$CR_MAJOR"
 summary_limit "$SHA" 2099-01-01T01:00:00Z | jq -s . > "$dir/pr-issue-comments.json"
-summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/0.pr-issue-comments.json"
-cp "$dir/0.pr-issue-comments.json" "$dir/1.pr-issue-comments.json"
+summary_limit "$SHA" 2099-01-01T00:00:00Z | jq -s . > "$dir/read1.pr-issue-comments.json"
+cp "$dir/read1.pr-issue-comments.json" "$dir/read2.pr-issue-comments.json"
 response OPEN $SHA '[]' "$BUILD" "$SKIPPED_CR" > "$dir/1.json"
-run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 2
+run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 0
 expect_exit "a retry held past the deadline by an edited summary exits 4" 4
 expect_in "the deadline retry line names the reset the summary names now" out "coderabbit retry: 2099-01-01T01:38:00Z"
 echo null > "$dir/pr-reviews.json"
-echo '[]' > "$dir/0.pr-reviews.json"
-cp "$dir/0.pr-reviews.json" "$dir/1.pr-reviews.json"
-rm "$dir/polls"
-run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 2
+echo '[]' > "$dir/read1.pr-reviews.json"
+cp "$dir/read1.pr-reviews.json" "$dir/read2.pr-reviews.json"
+rm "$dir/polls" "$dir"/reads.*
+run 7 $SHA --repo o/r --retry coderabbit --interval 0 --deadline 0
 expect_exit "a failed read at the deadline still exits 4" 4
 expect_count "a failed read at the deadline prints no retry line" out "coderabbit retry:" 0
 
