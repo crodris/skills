@@ -347,6 +347,11 @@ echo '{}' > "$dir/pr-issue-comments.json"
 response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
 PATH="$tmp/nonode:$PATH" clean_bots
 expect_exit "a malformed comments page still goes to coderabbit.ts and fails" 5
+echo '[]' > "$dir/pr-issue-comments.json"
+echo '{}' > "$dir/pr-commits.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "a malformed commits page still goes to coderabbit.ts and fails" 5
 
 # CR_UNTOUCHED must stay what coderabbit.ts answers for an empty history.
 want=$(sed -n "s/^CR_UNTOUCHED='\(.*\)'$/\1/p" "$WATCH")

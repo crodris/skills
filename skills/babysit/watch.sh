@@ -484,9 +484,9 @@ coderabbit_history() {
   if [ "$checks $limits" = '[] []' ] &&
     jq -en --argjson registry "$BOTS" \
       --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
-      --slurpfile issues "$work/issues-$pr-comments" \
-      '[$reviews, $comments, $issues] | all(.[]; length > 0 and all(.[]; type == "array")) and
-        ([.[][][]] | all(.[];
+      --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
+      '[$reviews, $comments, $issues, $commits] | all(.[]; length > 0 and all(.[]; type == "array")) and
+        ([.[0:3][][][]] | all(.[];
           (.user.login // "" | sub("\\[bot\\]$"; "")) != $registry.coderabbit.login and
           (.body // "" | ascii_downcase | contains("@coderabbitai") | not)))' >/dev/null 2>&1; then
     out=$CR_UNTOUCHED
