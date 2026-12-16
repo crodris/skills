@@ -19,7 +19,10 @@ Repeat the assessment on the new head even when automatic incremental reviews ar
 Require all other expected bots to finish.
 Apply `../review-loop/lanes.md` to the full diff, including both paths of each rename.
 Always exclude one-way doors, migrations, security changes, and configured security or formal paths.
-Built-in sensitive paths have one exception.
+Exclude all built-in sensitive paths unless the CI exception below applies.
+For exclusions, uncertain eligibility or another unavailable bot, follow Schedule a retry.
+
+### CI exception
 
 Use this exception only for reversible CI or test infrastructure and its related review instructions, documentation and version metadata.
 When `origin/<base>` has `skills/babysit/coderabbit.md`, judge it by that copy, and reject a diff that changes anything under `skills/babysit/` or `skills/review-loop/`.
@@ -30,7 +33,8 @@ Reject reduced coverage, new or re-pinned actions or installed tools, and change
 Ask each reviewer to trace callers and job triggers, check privileges and coverage, and explain how to revert the change.
 Ask each to end with `ci-exception: <applies|does-not-apply|uncertain>` above the verdict line.
 Require `ci-exception: applies` from both, and count a report without that line, including a reused one, as missing.
-Follow Schedule a retry for excluded changes, uncertain eligibility or another unavailable bot.
+
+### All fallback assessments
 
 Use Fable and Astra at high effort.
 Reuse only independent full-diff assessments from this run on the exact head SHA at that effort.

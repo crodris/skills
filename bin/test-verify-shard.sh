@@ -41,8 +41,12 @@ done
 # TEST_VERIFY_SHARD_ROOT points these checks at a fixture repository instead.
 root=${TEST_VERIFY_SHARD_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 verify=$(awk 'sub(/^verify: */, "") { sub(/[[:space:]]+#.*$/, ""); print }' "$root/.full-send/config.md")
-shards=$(grep -E '^ +shard: \[' "$root/.github/workflows/frontmatter.yml" | grep -oE '[0-9]+' | wc -l || true)
-shards=$((shards))
+shard_count() {
+  awk '/^ +shard: \[/ { sub(/#.*/, ""); count += gsub(/[0-9]+/, "&") } END { print count + 0 }'
+}
+check "a number in a matrix comment adds no shard" "$(shard_count <<< '  shard: [1, 2] # add 3 later')" 2
+check "a workflow without a matrix has no shards" "$(shard_count <<< 'jobs:')" 0
+shards=$(shard_count < "$root/.github/workflows/frontmatter.yml" || echo 0)
 groups=$(cd "$root" && shopt -s nullglob && printf '%s\n' bin/test-watch/*.sh | sort)
 slow=$(printf '%s\n' "$groups" bin/scan-skills.sh bin/test-land.sh)
 cmds=$(bash "$SHARD" 0 1 <<< "$verify")
@@ -68,13 +72,12 @@ check "every Windows shard has a command" "$idle" ""
 # A workflow with no readable shard matrix reaches the checks and fails one by name.
 if [ -z "${TEST_VERIFY_SHARD_ROOT:-}" ]; then
   fixture=$(mktemp -d)
+  trap 'rm -rf "$fixture"' EXIT
   mkdir -p "$fixture/.full-send" "$fixture/.github/workflows" "$fixture/bin"
   cp "$root/.full-send/config.md" "$fixture/.full-send/"
   cp -R "$root/bin/test-watch" "$fixture/bin/"
-  printf 'jobs:\n' > "$fixture/.github/workflows/frontmatter.yml"
   got=0
   out=$(TEST_VERIFY_SHARD_ROOT="$fixture" bash "$0" 2>&1) || got=$?
-  rm -rf "$fixture"
   check "a missing shard matrix exits 1" "$got" 1
   check "a missing shard matrix fails the slow-command check by name" \
     "$(grep -c '^FAIL: the Windows shards hold each slow command once$' <<< "$out")" 1
