@@ -331,4 +331,36 @@ jq -n --arg m "$MID" --arg b "$CR_MINOR" '[{user: {login: "coderabbitai[bot]"}, 
 clean_bots
 expect_exit "a Minor-only overflow comment alone does not count as a clean review" 6
 
+# A pull request CodeRabbit never touched needs no node to read its history.
+mkdir "$tmp/nonode"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$tmp/nonode/node"
+chmod +x "$tmp/nonode/node"
+case_dir
+jq -n '[{user: {login: "crodris"}, created_at: "2020-01-01T00:03:00Z", body: "Looks good."}]' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "--require-clean-bots passes a pull request CodeRabbit never touched without running node" 0
+marked_pr "$SHA" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "a marked pull request CodeRabbit never touched still owes its first review without node" 6
+echo '{}' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "a malformed comments page still goes to coderabbit.ts and fails" 5
+echo '[]' > "$dir/pr-issue-comments.json"
+echo '{}' > "$dir/pr-commits.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "a malformed commits page still goes to coderabbit.ts and fails" 5
+
+# CR_UNTOUCHED must stay what coderabbit.ts answers for an empty history.
+want=$(sed -n "s/^CR_UNTOUCHED='\(.*\)'$/\1/p" "$WATCH")
+got=$(jq -nc --arg h "$SHA" '{head: $h, login: "coderabbitai", pattern: "x", reviews: [], comments: [], issueComments: [], commits: [], checks: [], limitChecks: []}' |
+  node "$(dirname "$WATCH")/coderabbit.ts")
+if [ -n "$want" ] && [ "$(jq -c . <<<"$got")" = "$(jq -c . <<<"$want")" ]; then
+  echo "ok: CR_UNTOUCHED matches coderabbit.ts on an empty history"
+else
+  echo "FAIL: CR_UNTOUCHED ($want) differs from coderabbit.ts ($got)"; failures=$((failures + 1))
+fi
+
 [ "$failures" = 0 ]

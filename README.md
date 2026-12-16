@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.8.0)
+### full-send (v5.8.1)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -101,6 +101,7 @@ When a required review is rate-limited, `babysit` schedules one T3 Code retry fo
 All other merge checks still apply.
 For other unavailable bots, see [the risk rules](skills/babysit/bots.md#unavailable-bot).
 The skills need a git remote, an authenticated GitHub CLI, `jq`, and Node 22.18 or later for the review, recovery and CodeRabbit checks.
+`watch.sh` skips Node on a pull request CodeRabbit never touched, such as one in a repository without CodeRabbit.
 
 ### fathom-progress (v0.2.6)
 
