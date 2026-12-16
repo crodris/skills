@@ -22,9 +22,11 @@
 #
 # CodeRabbit's reviews, inline comments, and issue comments go through
 # coderabbit.ts, which says whether CodeRabbit owes its first review, owes a
-# review of a fix for a Critical or Major it labeled, or owes none. A CodeRabbit
-# that owes none settles on any skip, rate limit, or silence, and its running
-# check still counts as pending. That read runs when a poll first shows
+# review of a fix for a Critical or Major it labeled, or owes none. A pull
+# request with no CodeRabbit review, comment, check, or `@coderabbitai` mention
+# owes its first review, and watch.sh gives that answer without running node.
+# A CodeRabbit that owes none settles on any skip, rate limit, or silence, and
+# its running check still counts as pending. That read runs when a poll first shows
 # CodeRabbit unsettled, when its notice changes, every WATCH_REFRESH seconds
 # while a request is pending, right before each re-request and the deadline
 # retry line, and in the final check. A rate-limit block in CodeRabbit's summary
@@ -445,6 +447,9 @@ THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor:
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CR_UNKNOWN='{"owed":"unknown","limit":null}'
+# coderabbit.ts's answer for a pull request with no CodeRabbit review, comment,
+# check, or `@coderabbitai` mention.
+CR_UNTOUCHED='{"owed":"first","obligation":null,"limit":null,"requestedAt":null,"head":{"reviews":false,"overflow":false,"posted":false,"moved":[]}}'
 cr=$CR_UNKNOWN cr_read='' cr_error='' verdict='' rerequested='{}'
 
 member() { jq -e --arg b "$1" 'any(.[]; . == $b)' <<<"$2" >/dev/null; }
@@ -473,14 +478,26 @@ coderabbit_history() {
     limits=$(v -c '.limited.coderabbit // []' | tr -d '\r')
   fi
   rc=0
-  out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
-    jq -n --arg head "$sha" --argjson checks "$checks" --argjson limits "$limits" --argjson registry "$BOTS" \
+  # A pull request CodeRabbit never touched owes its first review and nothing
+  # else, so that answer needs no node, which a repository may pin too old.
+  if [ "$checks $limits" = '[] []' ] &&
+    jq -en --argjson registry "$BOTS" \
       --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
-      --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
-      '{head: $head, login: $registry.coderabbit.login, pattern: $registry.coderabbit.own_severity,
-        reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add),
-        commits: ($commits | add), checks: $checks, limitChecks: $limits}' |
-      node "$here/coderabbit.ts"; } 2>"$errfile") || rc=$?
+      --slurpfile issues "$work/issues-$pr-comments" \
+      '[$reviews, $comments, $issues | .[][]] | all(.[];
+        (.user.login // "" | sub("\\[bot\\]$"; "")) != $registry.coderabbit.login and
+        (.body // "" | ascii_downcase | contains("@coderabbitai") | not))' >/dev/null 2>&1; then
+    out=$CR_UNTOUCHED
+  else
+    out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
+      jq -n --arg head "$sha" --argjson checks "$checks" --argjson limits "$limits" --argjson registry "$BOTS" \
+        --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
+        --slurpfile issues "$work/issues-$pr-comments" --slurpfile commits "$work/pulls-$pr-commits" \
+        '{head: $head, login: $registry.coderabbit.login, pattern: $registry.coderabbit.own_severity,
+          reviews: ($reviews | add), comments: ($comments | add), issueComments: ($issues | add),
+          commits: ($commits | add), checks: $checks, limitChecks: $limits}' |
+        node "$here/coderabbit.ts"; } 2>"$errfile") || rc=$?
+  fi
   if [ "$rc" != 0 ] || ! jq -e '.owed | IN("first", "fix", "none")' <<<"$out" >/dev/null 2>&1; then
     cr_error="cannot verify CodeRabbit review history: $(tr '\n' ' ' <"$errfile")"
     return 1
