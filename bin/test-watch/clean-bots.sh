@@ -343,5 +343,19 @@ expect_exit "--require-clean-bots passes a pull request CodeRabbit never touched
 marked_pr "$SHA" > "$dir/1.json"
 PATH="$tmp/nonode:$PATH" clean_bots
 expect_exit "a marked pull request CodeRabbit never touched still owes its first review without node" 6
+echo '{}' > "$dir/pr-issue-comments.json"
+response OPEN $SHA '[]' "$BUILD" > "$dir/1.json"
+PATH="$tmp/nonode:$PATH" clean_bots
+expect_exit "a malformed comments page still goes to coderabbit.ts and fails" 5
+
+# CR_UNTOUCHED must stay what coderabbit.ts answers for an empty history.
+want=$(sed -n "s/^CR_UNTOUCHED='\(.*\)'$/\1/p" "$WATCH")
+got=$(jq -nc --arg h "$SHA" '{head: $h, login: "coderabbitai", pattern: "x", reviews: [], comments: [], issueComments: [], commits: [], checks: [], limitChecks: []}' |
+  node "$(dirname "$WATCH")/coderabbit.ts")
+if [ -n "$want" ] && [ "$(jq -c . <<<"$got")" = "$(jq -c . <<<"$want")" ]; then
+  echo "ok: CR_UNTOUCHED matches coderabbit.ts on an empty history"
+else
+  echo "FAIL: CR_UNTOUCHED ($want) differs from coderabbit.ts ($got)"; failures=$((failures + 1))
+fi
 
 [ "$failures" = 0 ]

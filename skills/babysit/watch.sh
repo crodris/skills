@@ -480,13 +480,15 @@ coderabbit_history() {
   rc=0
   # A pull request CodeRabbit never touched owes its first review and nothing
   # else, so that answer needs no node, which a repository may pin too old.
+  # Every page must be a JSON array, so a malformed read still goes to node and fails.
   if [ "$checks $limits" = '[] []' ] &&
     jq -en --argjson registry "$BOTS" \
       --slurpfile reviews "$work/pulls-$pr-reviews" --slurpfile comments "$work/pulls-$pr-comments" \
       --slurpfile issues "$work/issues-$pr-comments" \
-      '[$reviews, $comments, $issues | .[][]] | all(.[];
-        (.user.login // "" | sub("\\[bot\\]$"; "")) != $registry.coderabbit.login and
-        (.body // "" | ascii_downcase | contains("@coderabbitai") | not))' >/dev/null 2>&1; then
+      '[$reviews, $comments, $issues] | all(.[]; length > 0 and all(.[]; type == "array")) and
+        ([.[][][]] | all(.[];
+          (.user.login // "" | sub("\\[bot\\]$"; "")) != $registry.coderabbit.login and
+          (.body // "" | ascii_downcase | contains("@coderabbitai") | not)))' >/dev/null 2>&1; then
     out=$CR_UNTOUCHED
   else
     out=$({ command -v node >/dev/null || { echo "node is not on PATH" >&2; exit 1; }
