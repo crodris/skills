@@ -3,7 +3,7 @@ skills/babysit/bots.md 1392
 skills/babysit/coderabbit.md 897
 skills/babysit/per-commit.md 243
 skills/babysit/SKILL.md 2054
-skills/catch-up/SKILL.md 671
+skills/catch-up/SKILL.md 723
 skills/council/SKILL.md 1079
 skills/council/quick.md 390
 skills/execute/agents.md 309
