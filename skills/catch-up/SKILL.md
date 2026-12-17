@@ -19,7 +19,7 @@ Fetch the latest `origin` and verify against live GitHub and the current default
 
 - Was this thread's pull request already merged or closed?
 - Does the problem still exist on the default branch, or was it fixed, removed, or obsoleted by newer architecture?
-- Is a teammate already further along with a merged fix or a further-along open pull request?
+- Is a core teammate already further along with a merged fix or a further-along open pull request?
 - Is the work still significant enough to deserve the user's attention?
 
 Choose **DROP** only when the evidence is clear.
@@ -39,7 +39,7 @@ Choose **CONTINUE** when the work is still needed or when dropping is a borderli
 ## 2B. CONTINUE - modernize and ELI5
 
 1. **Modernize:**
-   - Check default-branch changes since divergence for conceptual conflicts (changed APIs, invariants, or deleted or moved paths), since a clean rebase does not prove the implementation still fits.
+   - Check base-branch changes since divergence for conceptual conflicts (changed APIs, invariants, or deleted or moved paths), since a clean rebase does not prove the implementation still fits.
    - If the goal still holds but the implementation no longer fits, stop before pushing and note the smallest credible rewrite in the ELI5.
    - Otherwise rebase this thread's branch onto the freshly fetched base (use and remove a detached disposable worktree if the active worktree has uncommitted user edits), verify intent with `git range-diff`, run focused checks for the touched area, and push only this thread's branch with `--force-with-lease` pinned to the pre-rebase head SHA.
    - With no pull request yet, rebase a clean local branch onto the latest base and leave dirty edits untouched.
