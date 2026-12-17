@@ -42,7 +42,7 @@ Choose **CONTINUE** when the work is still needed or when dropping is a borderli
    - Check base-branch changes since divergence for conceptual conflicts (changed APIs, invariants, or deleted or moved paths), since a clean rebase does not prove the implementation still fits.
    - If the goal still holds but the implementation no longer fits, stop before pushing and note the smallest credible rewrite in the ELI5.
    - Otherwise rebase this thread's branch onto the freshly fetched base (use and remove a detached disposable worktree if the active worktree has uncommitted user edits), verify intent with `git range-diff`, run focused checks for the touched area, and push only this thread's branch with `--force-with-lease` pinned to the pre-rebase head SHA.
-   - After pushing from a disposable worktree, leave the active worktree and its edits untouched, and say in the ELI5 that its local branch still points at the pre-rebase head, so the user should run `git pull --rebase` after committing or stashing those edits.
+   - After pushing from a disposable worktree, leave the active worktree and its edits untouched, and say in the ELI5 that its local branch still points at the pre-rebase head, so the user should commit or stash those edits and then run `git pull --rebase origin <this thread's branch>`.
    - With no pull request yet, rebase a clean local branch onto the latest base and leave dirty edits untouched.
 2. **ELI5:** Leave the thread unsettled and summarize in plain English so the user can scan it in 15 seconds, with no commit logs or diff play-by-play:
    - **What this is:** One sentence on the problem and why it still matters.
