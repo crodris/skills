@@ -1,7 +1,7 @@
 ---
 name: review-loop
 description: Reviews one pull request head with a risk-tiered reviewer brief covering intent, callers, conventions, tests, formal and verify-skill drift, and security, triages findings into one ledger, and fixes blocking issues in one batch. Read by full-send before pushing and by babysit when post-push fixes need review; use when the user asks for one review-and-fix pass on the current pull request.
-version: 5.8.1
+version: 5.8.2
 ---
 
 # Review loop
@@ -40,7 +40,7 @@ A base update with no conflicts and a `fold` pass after autosquash (identical tr
 Dispatch Claude reviewers (`opus`, `fable`) as `general-purpose` subagents in parallel and in the foreground, with no checkout of their own, never another agent type such as `coderabbit:code-reviewer` and never a review CLI or review skill.
 When the parent lacks `general-purpose`, start them through `delegate_task` without `isolation`.
 Dispatch Codex (`astra`) and Antigravity (`neon`) reviewers as `models.md` says.
-Start every reviewer of one dispatch in one message so parallel models run together; keep native subagents in the foreground so reports return to the calling agent.
+Start all reviewers of one dispatch in one message, keep native subagents in the foreground, and dispatch at most one Confirm per model per commit SHA.
 Describe each as `review-loop: <Role> <the SHA's first 7 characters>`, such as `review-loop: Review c88f198` or `review-loop: Confirm c88f198`.
 Brief each with the full SHA, `git diff --stat "origin/$base...<sha>"`, what changed and why, the verify status, the severity definitions below quoted word for word, and the read-only rule: read the change with `git show <sha>:<path>` and rules from `origin/<base>`, search with `git grep <pattern> <sha>`, compare with `git diff`, `git show --remerge-diff`, or `git range-diff`, never run the pull request's code (tests, builds, or scripts), and never write files, push, post, merge, or modify the pull request.
 

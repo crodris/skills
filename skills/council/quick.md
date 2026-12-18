@@ -34,7 +34,7 @@ Show the user the options and a table of the replies in the same message:
 ```markdown
 | Member | <option A> | <option B> | <option C> | Pick |
 | --- | --- | --- | --- | --- |
-| Claude Opus | 6 | 7 | 8 | C |
+| Claude Fable | 6 | 7 | 8 | C |
 ```
 
 Add one line per member that disagrees with the majority, with its reason.
