@@ -199,6 +199,12 @@ npx skills@latest add crodris/skills -s worktree-setup -g
 `verification-audit` checks how well a repository proves agent work is correct, layer by layer, then closes each gap.
 It uses the verification skills from [pstack](https://github.com/crodris/pstack-claude) to fix gaps, and only reports them without it.
 
+### catch-up (v1.0.0)
+
+`catch-up` checks whether an old thread's work is still needed against live GitHub and the default branch.
+When the work is obsolete or superseded by a teammate's pull request, it closes the thread's own pull requests and issues, posts a handoff comment when needed, cleans up task-started resources by handle, and settles the thread in T3 Code.
+When the work still holds, it checks for conceptual conflicts, rebases and updates the branch, and returns a 15-second plain-English summary with one concrete next step.
+
 ## Security scanning
 
 CI scans every skill with [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) and fails on any finding not suppressed in `.skillspector-baseline.yaml`.
@@ -220,7 +226,7 @@ This implementation contains no upstream scripts.
 
 Some rules are adapted from Matt Pocock's mattpocock/skills and obra/superpowers (MIT), including the merge-danger line, the summary visuals, and the before-and-after evidence in `file-pr`'s pull request body (from the `pr` skill, which credits Dex Horthy's `show-me`), execute's frontier fan-out (from `implement-spec`), and the "Call the Skill tool" wording for loading another skill.
 The hold mode, CI, and pull request title and body rules, now in `babysit` and `file-pr`, come from Theo Browne's (t3dotgg) babysit-pr and file-pr skills.
-The full-send family's split into small skills, `review-loop`'s finding ledger, round budget, nit relabel rule, and diff-size check, `babysit`'s auto-merge and merge-queue release, `file-pr`'s secrets check, `land`'s proof-coverage gate item, and `full-send`'s list of decisions made on the user's behalf are adapted from Theo Browne's tstack (MIT), and so are the `full-send` and `full-stop` names and the `council` skill.
+The full-send family's split into small skills, `review-loop`'s finding ledger, round budget, nit relabel rule, and diff-size check, `babysit`'s auto-merge and merge-queue release, `file-pr`'s secrets check, `land`'s proof-coverage gate item, and `full-send`'s list of decisions made on the user's behalf are adapted from Theo Browne's tstack (MIT), and so are the `full-send` and `full-stop` names, the `council` skill, and the `catch-up` skill.
 The High-risk security brief in `review-loop/lanes.md` is adapted from Anthropic's [claude-code-security-review](https://github.com/anthropics/claude-code-security-review) (MIT).
 `html-comms` is adapted from Theo Browne's html-communication, with its chart heuristic from [ruesato/agent-skill-floreo](https://github.com/ruesato/agent-skill-floreo) (MIT).
 The `rewrite` skill's floor rows for arguing with no one, re-explained context, dramatic closers, and the document-describing half of meta commentary, and rewrite mode's no-new-facts rule, are adapted from Siqi Chen's (blader) humanizer (MIT).
