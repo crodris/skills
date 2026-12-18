@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.8.1)
+### full-send (v5.8.2)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -122,9 +122,9 @@ It reads the voice file that `$XDG_CONFIG_HOME/voice/config.md` points at, or `~
 It runs [unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) first when it can be invoked, and keeps a short fallback floor otherwise.
 To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx skills@latest remove voice -g` for an install older than v2.0.0), then `npx skills@latest add crodris/skills -s rewrite -g`.
 
-### council (v1.6.0)
+### council (v1.7.0)
 
-`council` sends the same review or feedback request to four members (Claude Opus, Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
+`council` sends the same review or feedback request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council, in a message or in a standing rule.
 A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.

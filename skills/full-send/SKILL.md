@@ -1,7 +1,7 @@
 ---
 name: full-send
 description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, `full-stop` runs it in hold mode for a green pull request without the merge, and `quick-send` runs it in quick mode, pushing a small reviewed change straight to the base with no pull request. Not for a single commit or a release cut from an already-merged main.
-version: 5.8.1
+version: 5.8.2
 ---
 
 # Full Send
