@@ -54,7 +54,7 @@
         "./land"
       ],
       "description": "Eight agent skills that carry the current branch from working tree to merged release: full-send calls prove to run the project's own verify gates and commit, checks the implementation, fixes proven defects and simplifies non-trivial code changes (Gemini Neon, falling back to Opus), runs a risk-tiered pre-push review-loop (Astra and Fable with critical/major-only re-review, formal and verify-skill drift checks, and a single pre-push drive), opens the pull request with file-pr, babysits CI and bots with delta review on post-push fixes, and lands with the repository's merge method, release watch, and cleanup. full-stop runs the same steps in hold mode and stops at a green pull request, and quick-send pushes a small reviewed change straight to the base with no pull request. No tracker required.",
-      "version": "5.8.2",
+      "version": "5.8.3",
       "author": {
         "name": "crodris"
       },

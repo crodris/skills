@@ -1,7 +1,7 @@
 ---
 name: quick-send
 description: Use when the user says "quick send" or "/quick-send". Runs `full-send` in quick mode, which verifies, simplifies, and reviews a small change, then pushes it straight to the base branch with no pull request, so it spends no review-bot check. Stops before the push when review-loop does not rate the change Small / light.
-version: 5.8.2
+version: 5.8.3
 ---
 
 # Quick Send

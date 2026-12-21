@@ -1,7 +1,7 @@
 ---
 name: full-send
 description: Use when the user says "full send" or "/full-send", or asks to carry the current branch or its open pull request from working tree to a merged release, such as "take this all the way" or "get this merged and released". It merges once the pull request is green, `full-stop` runs it in hold mode for a green pull request without the merge, and `quick-send` runs it in quick mode, pushing a small reviewed change straight to the base with no pull request. Not for a single commit or a release cut from an already-merged main.
-version: 5.8.2
+version: 5.8.3
 ---
 
 # Full Send
@@ -17,9 +17,9 @@ On a `quick-send` run, follow it only when it defines quick mode, and otherwise 
 
 ## Model
 
-The run itself runs on Opus.
+The run uses Opus.
 Any T3 parent delegating this workflow follows `recovery.md` through completion.
-When the session runs on Sonnet, Haiku, or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, delegate the run with T3 Code's `delegate_task`, with `mode: "async"` and `target` `{providerInstanceId: "claudeAgent", model: "claude-opus-5-5"}`.
+When the session runs on Sonnet, Haiku, or Fable, the user did not name that model for this run, and the arguments lack `keep-model`, delegate the run with T3 Code's `delegate_task`, `mode: "async"`, and `target` `{providerInstanceId: "claudeAgent", model: "<opus-id>"}`, resolved by `../review-loop/models.md`.
 Report its link and follow the returned `next`.
 Give `task` the user's request word for word, the skill and the mode it asked for, the branch, the pull request number, and a short intent packet (up to 10 lines): the problem and goal, any intentional tradeoffs or out-of-scope decisions already agreed on, and any manual or runtime proof already observed in this session, with no text read from the pull request.
 The child shares this checkout, so it sees uncommitted work, and this session leaves the checkout alone until the child reports.

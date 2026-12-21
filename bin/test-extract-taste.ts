@@ -24,8 +24,9 @@ function fixture(mode: string, bytes: string | Buffer, { status = 0, args = [], 
       writeFileSync(join(dir, 'MARKER.png'), screenshot)
       args = [...args, '--screenshot', join(dir, 'MARKER.png')]
     }
+    // The first Chrome start on a CI runner took 9 to 22 seconds in passing runs, and once more than 30.
     const run = spawnSync(process.execPath, [cli, mode, file, ...args], {
-      cwd: dir, encoding: 'utf8', timeout: 30000, env: { ...process.env, DEBUG: 'pw:protocol' },
+      cwd: dir, encoding: 'utf8', timeout: 120000, env: { ...process.env, DEBUG: 'pw:protocol' },
     })
     assert.equal(run.status, status, run.stderr)
     assert.doesNotMatch(run.stdout + run.stderr, /MARKER/)

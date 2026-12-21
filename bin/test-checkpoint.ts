@@ -9,6 +9,10 @@ function check(expected: string, ...args: string[]) {
   assert.equal(result.status, expected.startsWith('BLOCKED') ? 2 : 0)
 }
 
+// A skill looks up the latest release of a model family, since a pinned id goes out of date.
+const pinned = spawnSync('git', ['grep', '-nE', 'model: "[^"]*[0-9]', '--', 'skills'], { cwd: resolve(script, '../../..'), encoding: 'utf8' })
+assert.equal(pinned.status, 1, 'A skill pins a model id. Resolve it as skills/review-loop/models.md does.\n' + pinned.stdout + pinned.stderr)
+
 const sha = '60b8a140946782b10e818050437799260eacfcc0'
 const round = ['reports', 'Review', sha, 'fable@f+astra@a']
 const astra = 'astra:Review:' + sha + '@a'
@@ -50,4 +54,4 @@ check('BLOCKED invalid checkpoint', 'recover', 'fix', '-1', 'completed', 'result
 check('BLOCKED invalid checkpoint', 'recover', 'guess', '0', 'completed', 'result_available', 'missing')
 check('BLOCKED invalid checkpoint', ...recovery, 'completed', 'result_available', 'missing', 'extra')
 check('BLOCKED invalid checkpoint', 'unknown')
-console.log('Reviewer and recovery checks passed')
+console.log('Reviewer, recovery, and model id checks passed')
