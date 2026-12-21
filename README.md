@@ -122,7 +122,7 @@ It reads the voice file that `$XDG_CONFIG_HOME/voice/config.md` points at, or `~
 It runs [unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) first when it can be invoked, and keeps a short fallback floor otherwise.
 To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx skills@latest remove voice -g` for an install older than v2.0.0), then `npx skills@latest add crodris/skills -s rewrite -g`.
 
-### council (v1.7.0)
+### council (v1.7.1)
 
 `council` sends the same review or feedback request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council, in a message or in a standing rule.

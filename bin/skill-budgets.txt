@@ -4,7 +4,7 @@ skills/babysit/coderabbit.md 897
 skills/babysit/per-commit.md 243
 skills/babysit/SKILL.md 2054
 skills/catch-up/SKILL.md 728
-skills/council/SKILL.md 1056
+skills/council/SKILL.md 1054
 skills/council/quick.md 390
 skills/execute/agents.md 309
 skills/execute/agents/claude-code.md 531
