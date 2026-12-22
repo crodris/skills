@@ -34,7 +34,7 @@ Exclude models whose ID or label marks them as an orchestrator before checking w
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
 Pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
 In T3 Code, call `orchestrator_capabilities` with `refresh: true` and `search` set to each member's search term (`fable`, `astra`, and `neon`).
-Do this again before every round, and never reuse a model ID from earlier in the conversation.
+Do this again before every round, even where T3 Code says once per thread, and use only the IDs it returns.
 Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
 
@@ -50,7 +50,7 @@ Finish the round with the remaining members, or stop and report to the user when
 
 ## Running a round
 
-In T3 Code, resolve the models and effort options as the Members section says, then call `delegate_task` to start every member in parallel.
+In T3 Code, resolve the models as the Members section says, then start every member in parallel with `delegate_task`.
 Elsewhere, start each member with the harness's subagent tool, such as the Agent tool's `model` and `effort` in Claude Code.
 
 Give each member the request and relevant context.
