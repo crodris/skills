@@ -45,7 +45,7 @@ Show the user the options and a table of the replies in the same message:
 ```
 
 The majority is counted from the members only, since the session often made the options.
-Add one line per member that disagrees with the majority, with its reason, and one for the session's answer when it disagrees.
-With no majority, add that line for every member and for the session's answer.
+Add one line per member that disagrees with the majority, with its reason, and one for the session's answer when it gave one and it disagrees.
+With no majority, add that line for every member and for the session's answer when it gave one.
 When any member gave an alternative, build it in the same format as the other options, such as a mock beside them, and show it before asking the user to pick.
 A quick round never decides for the user.
