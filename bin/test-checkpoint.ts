@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const script = resolve(process.argv[1], '../../skills/full-send/checkpoint.ts')
@@ -10,8 +11,12 @@ function check(expected: string, ...args: string[]) {
 }
 
 // A skill looks up the latest release of a model family, since a pinned id goes out of date.
-const pinned = spawnSync('git', ['grep', '-nE', 'model: "[^"]*[0-9]', '--', 'skills'], { cwd: resolve(script, '../../..'), encoding: 'utf8' })
+const pinned = spawnSync('git', ['grep', '-nE', 'model: "[^"]*[0-9]|(claude-[a-z]+|gpt|gemini)-[0-9]', '--', 'skills'], { cwd: resolve(script, '../../..'), encoding: 'utf8' })
 assert.equal(pinned.status, 1, 'A skill pins a model id. Resolve it as skills/review-loop/models.md does.\n' + pinned.stdout + pinned.stderr)
+
+// A council round once reused the ids an earlier round looked up, after a newer model had shipped.
+const council = readFileSync(resolve(script, '../../council/SKILL.md'), 'utf8')
+assert.match(council, /`refresh: true`.*\s+Do this again before every round,.* use only the IDs it returns\./, 'The council skill no longer looks models up again before every round.')
 
 const sha = '60b8a140946782b10e818050437799260eacfcc0'
 const round = ['reports', 'Review', sha, 'fable@f+astra@a']

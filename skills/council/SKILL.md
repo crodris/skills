@@ -1,7 +1,7 @@
 ---
 name: council
 description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.7.0
+version: 1.7.1
 ---
 
 # Council
@@ -26,21 +26,22 @@ Every member runs on high reasoning effort unless the user sets another or the r
 
 | Member | T3 Code provider | Model |
 | --- | --- | --- |
-| Claude Fable | `claudeAgent` | latest Fable, such as `claude-fable-5-2` |
-| GPT Astra | `codex` | latest Astra, such as `gpt-6.3-astra` |
-| Gemini Neon | `antigravity` | latest Gemini Neon, such as `gemini-4-neon` |
+| Claude Fable | `claudeAgent` | latest Fable |
+| GPT Astra | `codex` | latest Astra |
+| Gemini Neon | `antigravity` | latest Gemini Neon |
 
 Exclude models whose ID or label marks them as an orchestrator before checking what is offered or choosing a model.
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
-At runtime, pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
-In T3 Code, call `orchestrator_capabilities` with `search` set to each member's search term (`fable`, `astra`, and `neon`) so the full catalog is checked before choosing.
+Pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
+In T3 Code, call `orchestrator_capabilities` with `refresh: true` and `search` set to each member's search term (`fable`, `astra`, and `neon`).
+Do this again before every round, even where T3 Code says once per thread, and use only the IDs it returns.
 Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
 
 ## Failed members
 
 A member fails when the harness does not offer its model, when it cannot start, or when it returns an error or no usable review.
-In T3 Code, a model is not offered when `orchestrator_capabilities` lists a constraint on its provider, or omits a matching model after a call with `search` set to its search term.
+In T3 Code, a model is not offered when `orchestrator_capabilities` lists a constraint on its provider, or omits a matching model from that member's search.
 Outside T3 Code, a model is not offered when the current harness does not expose its provider, such as Codex and Antigravity in Claude Code.
 
 Write `failed` with the reason in a member's cell without retrying when its model is not offered or it fails with a credit, quota, usage-limit, or rate-limit error.
@@ -49,7 +50,7 @@ Finish the round with the remaining members, or stop and report to the user when
 
 ## Running a round
 
-In T3 Code, resolve the models and effort options from `orchestrator_capabilities`, then call `delegate_task` to start every member in parallel.
+In T3 Code, resolve the models as the Members section says, then start every member in parallel with `delegate_task`.
 Elsewhere, start each member with the harness's subagent tool, such as the Agent tool's `model` and `effort` in Claude Code.
 
 Give each member the request and relevant context.
