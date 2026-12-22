@@ -1,7 +1,7 @@
 ---
 name: council
 description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.7.1
+version: 1.8.0
 ---
 
 # Council
