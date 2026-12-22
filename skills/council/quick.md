@@ -30,7 +30,7 @@ The alternative is a spec complete enough for the caller to build as a mock: wha
 
 The session that runs the round also answers the brief itself, in the same shape, without starting another agent.
 Skip this when a member runs the same model family: an Opus session answers beside Claude Fable, and a Fable session does not.
-Write the answer after starting the members and before reading any reply, and do not change it afterward.
+Write the answer before starting the members, leave it out of their briefs, and do not change it afterward.
 
 ## Reporting
 
