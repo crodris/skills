@@ -122,11 +122,12 @@ It reads the voice file that `$XDG_CONFIG_HOME/voice/config.md` points at, or `~
 It runs [unslop](https://github.com/cursor/plugins/tree/main/pstack/skills/unslop) first when it can be invoked, and keeps a short fallback floor otherwise.
 To move from an old name, run `npx skills@latest remove my-voice -g` (or `npx skills@latest remove voice -g` for an install older than v2.0.0), then `npx skills@latest add crodris/skills -s rewrite -g`.
 
-### council (v1.7.1)
+### council (v1.8.0)
 
 `council` sends the same review or feedback request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime, and reports their findings and scores.
 It runs only when you ask for a council, in a message or in a standing rule.
 A quick round (`quick.md`) asks each member on medium effort for a score per option and a pick before you choose between mocks or approaches, and a member that likes no option proposes an alternative for the caller to build.
+The session that runs a quick round also gives its own answer in a separate row that does not count toward the majority, unless its model family already has a member, such as Fable.
 It runs best in T3 Code, which starts members across Claude, Codex, and Antigravity.
 
 ### extract-taste (v1.0.0)
