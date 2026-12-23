@@ -17,8 +17,8 @@ The simplifier is the first of these targets that runs, each with the same brief
 | Target | Provider | Search | Options |
 | --- | --- | --- | --- |
 | Neon | `antigravity` | `neon` | `{thought_level: "high"}` |
-| Opus on Antigravity | `antigravity` | `opus` | `{thought_level: "high"}` |
 | Opus on Claude | `claudeAgent` | `opus` | `{effort: "high"}` |
+| Opus on Antigravity | `antigravity` | `opus` | `{thought_level: "high"}` |
 
 Never run this pass on Sonnet or through the `cursor` provider.
 For each target, call `orchestrator_capabilities` with its search term, and pick the latest model id on its provider that contains the search term, as `../review-loop/models.md` defines latest.
