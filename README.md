@@ -42,7 +42,7 @@ Then select each plugin you want from that marketplace and add it.
 They need an Asana or Linear MCP, and the GitHub CLI for reviews on GitHub.
 The [Fathom guide](./skills/execute/README.md) covers setup, task memory, stacked reviews, and troubleshooting.
 
-### full-send (v5.8.3)
+### full-send (v5.8.4)
 
 Eight skills that carry the current branch to a merged release, with `full-stop` to a green pull request, or with `quick-send` straight to the base.
 Each one ends with a result line that the next one reads.
@@ -60,7 +60,7 @@ Each one ends with a result line that the next one reads.
 
 Before independent review, `full-send` runs the [simplify pass](skills/full-send/simplify.md) in a separate T3 Code worktree.
 It runs for changes over 40 code lines outside `light-paths` unless `simplify: none` is set.
-It tries Gemini Neon on the Antigravity provider, then Opus on Antigravity, then Opus on the Claude provider, all on high effort, and never Sonnet.
+It tries Gemini Neon on the Antigravity provider, then Opus on the Claude provider, then Opus on Antigravity, all on high effort, and never Sonnet.
 The simplifier checks the implementation against the request and fixes defects with regression checks that fail before the fix and pass afterward.
 Cleanup preserves behavior, and the review loop or babysit triages remaining findings, even when no commit is kept.
 A scheduled CodeRabbit retry names the simplifier's T3 thread while its findings wait for triage, so the resumed pass triages them once.
