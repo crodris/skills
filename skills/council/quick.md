@@ -29,7 +29,7 @@ The alternative is a spec complete enough for the caller to build as a mock: wha
 ## The session's own answer
 
 The session that runs the round also answers the brief itself, in the same shape, without starting another agent.
-Skip this when a member runs the same model family: an Opus session answers beside Claude Fable, and a Fable session does not.
+Skip this when a member runs the same model family, as in an Opus or Fable session with the default members.
 Write the answer before starting the members, leave it out of their briefs, and do not change it afterward.
 
 ## Reporting
@@ -40,6 +40,7 @@ Show the user the options and a table of the replies in the same message:
 ```markdown
 | Member | <option A> | <option B> | <option C> | Pick |
 | --- | --- | --- | --- | --- |
+| Claude Opus | 7 | 6 | 8 | C |
 | Claude Fable | 6 | 7 | 8 | C |
 | <session model> (this session, not counted) | 7 | 8 | 6 | B |
 ```

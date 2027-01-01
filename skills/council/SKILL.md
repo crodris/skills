@@ -1,7 +1,7 @@
 ---
 name: council
-description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to three members (Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
-version: 1.8.0
+description: This skill should be used when the user asks for a council, such as "council", "council review", "ask the council", or "/council", in a message or a standing rule. Sends the request to four members (Claude Opus, Claude Fable, GPT Astra, and Gemini Neon) on high reasoning effort, resolving each member's latest release at runtime. A message that only mentions a council, its results, or this skill, such as a request to edit it, is not a request for one.
+version: 1.9.0
 ---
 
 # Council
@@ -18,7 +18,7 @@ If the user wants to discard the implementation and explore new ideas, skip fixe
 
 ## Members
 
-The default council is three members.
+The default council is four members.
 When the user names members, use exactly those instead.
 A named member outside the table takes the latest model in its family, as a table row does, found by searching `orchestrator_capabilities` for its name.
 A Claude member runs on `claudeAgent`, and any other on the provider that offers it.
@@ -26,6 +26,7 @@ Every member runs on high reasoning effort unless the user sets another or the r
 
 | Member | T3 Code provider | Model |
 | --- | --- | --- |
+| Claude Opus | `claudeAgent` | latest Opus |
 | Claude Fable | `claudeAgent` | latest Fable |
 | GPT Astra | `codex` | latest Astra |
 | Gemini Neon | `antigravity` | latest Gemini Neon |
@@ -33,7 +34,7 @@ Every member runs on high reasoning effort unless the user sets another or the r
 Exclude models whose ID or label marks them as an orchestrator before checking what is offered or choosing a model.
 Skip reduced-tier variants (such as `mini`, `lite`, `flash`, or `fast`) whenever a standard model in that family is offered.
 Pick the highest-version model matching each member's row on its provider, ignoring any trailing date suffix when comparing versions numerically (so `6.10` beats `6.9` and `4-1-20250805` beats `4-20250514`) and preferring an undated release over a dated snapshot of the same version.
-In T3 Code, call `orchestrator_capabilities` with `refresh: true` and `search` set to each member's search term (`fable`, `astra`, and `neon`).
+In T3 Code, call `orchestrator_capabilities` with `refresh: true` and `search` set to each member's search term (`opus`, `fable`, `astra`, and `neon`).
 Do this again before every round, even where T3 Code says once per thread, and use only the IDs it returns.
 Set the effort with the option each provider lists, such as `effort` for Claude, `reasoningEffort` for Codex, and `thought_level` for Antigravity.
 When a provider does not offer the requested effort, use the closest lower value it lists (or its lowest value if none is lower) and note the change above the table.
@@ -74,6 +75,7 @@ Rounds: 2
 
 | Member | Round 1 | Round 2 |
 | --- | --- | --- |
+| Claude Opus | 7/10 | 9/10 |
 | Claude Fable | 8/10 | 10/10 |
 | GPT Astra | 7/10 | failed, out of credits |
 | Gemini Neon | 8/10 | 9/10 |
